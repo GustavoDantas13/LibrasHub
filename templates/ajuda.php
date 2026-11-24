@@ -90,7 +90,11 @@ $nomeContato =
 $emailContato =
     $usuarioAtual["email_usuario"];
 
-$mensagemContato = "";
+$mensagemContato = match ($_GET['assunto'] ?? '') {
+    'parceria' => 'Olá! Gostaria de conversar sobre uma parceria com o LibrasHub.',
+    'apoio-coletivo' => 'Olá! Gostaria de saber como apoiar o LibrasHub.',
+    default => '',
+};
 
 if (
     $_SERVER["REQUEST_METHOD"] === "POST"
@@ -314,9 +318,9 @@ if (
 
 <link
     rel="stylesheet"
-    href="../static/css/style.css"
+    href="../static/css/style.css?v=80"
 >
-<link rel="stylesheet" href="../static/css/app-shell.css">
+<link rel="stylesheet" href="../static/css/app-shell.css?v=80">
 
 <script>
 
@@ -735,6 +739,7 @@ body{
 </style>
 
 <link rel="stylesheet" href="../static/css/sidebar.css">
+<link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
 
 <body class="app-shell app-dashboard">
@@ -940,7 +945,7 @@ body{
             </div>
 
 
-            <form
+            <form id="contato"
                 method="POST"
                 action="ajuda.php"
             >
@@ -1067,171 +1072,7 @@ function toggleFaq(
 </script>
 
 
-<button
-    class="menu-toggle"
-    id="menuToggle"
-    aria-label="Abrir menu"
-    aria-expanded="false"
-    aria-controls="mobileSidebar"
->
-    &#9776;
-</button>
 
-
-<div
-    class="sidebar-overlay"
-    id="sidebarOverlay"
-></div>
-
-
-<script>
-
-(function(){
-
-    var btn =
-        document.getElementById(
-            "menuToggle"
-        );
-
-    var sidebar =
-        document.querySelector(
-            ".sidebar"
-        );
-
-    var overlay =
-        document.getElementById(
-            "sidebarOverlay"
-        );
-
-    if(
-        !btn
-        ||
-        !sidebar
-        ||
-        !overlay
-    ){
-        return;
-    }
-
-    function open(){
-
-        sidebar.classList.add(
-            "open"
-        );
-
-        overlay.classList.add(
-            "open"
-        );
-
-        btn.innerHTML =
-            "&#10005;";
-
-        btn.setAttribute(
-            "aria-expanded",
-            "true"
-        );
-
-        btn.setAttribute(
-            "aria-label",
-            "Fechar menu"
-        );
-
-        document.body.classList.add(
-            "menu-open"
-        );
-    }
-
-    function close(){
-
-        sidebar.classList.remove(
-            "open"
-        );
-
-        overlay.classList.remove(
-            "open"
-        );
-
-        btn.innerHTML =
-            "&#9776;";
-
-        btn.setAttribute(
-            "aria-expanded",
-            "false"
-        );
-
-        btn.setAttribute(
-            "aria-label",
-            "Abrir menu"
-        );
-
-        document.body.classList.remove(
-            "menu-open"
-        );
-    }
-
-    btn.addEventListener(
-        "click",
-        function(){
-
-            sidebar.classList.contains(
-                "open"
-            )
-                ? close()
-                : open();
-        }
-    );
-
-    overlay.addEventListener(
-        "click",
-        close
-    );
-
-    sidebar
-        .querySelectorAll(
-            "a"
-        )
-        .forEach(
-            function(link){
-
-                link.addEventListener(
-                    "click",
-                    close
-                );
-            }
-        );
-
-    document.addEventListener(
-        "keydown",
-        function(event){
-
-            if(
-                event.key === "Escape"
-                &&
-                sidebar.classList.contains("open")
-            ){
-                close();
-                btn.focus();
-            }
-        }
-    );
-
-    window.addEventListener(
-        "resize",
-        function(){
-
-            if(
-                window.innerWidth > 900
-                &&
-                sidebar.classList.contains("open")
-            ){
-                close();
-            }
-        }
-    );
-
-})();
-
-</script>
 
 
 <script>
@@ -1271,7 +1112,8 @@ function toggleFaq(
 </script>
 
 
-<script src="../static/js/acessibility.js?v=67" defer></script>
+<script src="../static/js/acessibility.js?v=82" defer></script>
+<?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>
 
 </html>

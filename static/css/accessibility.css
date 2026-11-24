@@ -6,37 +6,13 @@ html[data-theme=dark] .a11y-panel{background:#111827;color:#fff;border-color:#94
 html.a11y-contrast body{background:#000!important;color:#fff!important}html.a11y-contrast .a11y-panel,html.a11y-contrast .a11y-shortcuts{background:#000!important;color:#fff!important;border:3px solid #ffed00!important}html.a11y-contrast .a11y-panel button,html.a11y-contrast .a11y-panel select,html.a11y-contrast .a11y-panel output,html.a11y-contrast .a11y-shortcuts kbd{background:#000!important;color:#fff!important;border-color:#fff!important}html.a11y-contrast .a11y-landing>p,html.a11y-contrast .a11y-shortcuts dd{color:#fff!important}html.a11y-contrast .a11y-action[aria-pressed=true]{background:#ffed00!important;color:#000!important;border-color:#ffed00!important}
 html.a11y-readable body{font-family:Verdana,Arial,sans-serif!important;letter-spacing:.035em;word-spacing:.12em;line-height:1.75}html.a11y-readable p,html.a11y-readable li,html.a11y-readable label{line-height:1.8}html.a11y-readable p{max-width:75ch}html.a11y-underline a{text-decoration:underline!important;text-decoration-thickness:2px!important}html.a11y-motion *{animation-duration:.001ms!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
 .a11y-cursor-indicator{display:none;position:fixed;top:-4px;left:-3px;z-index:100010;width:34px;height:34px;pointer-events:none;color:#fff;font-size:30px;line-height:1;-webkit-text-stroke:3px #000;filter:drop-shadow(0 2px 2px #fff);transform:translate3d(-100px,-100px,0)}html.a11y-cursor .a11y-cursor-indicator{display:block}
-html[data-color-filter=grayscale] body>*:not(.a11y-panel):not(.a11y-toggle):not(.a11y-wrap):not(.a11y-toast):not(.a11y-cursor-indicator):not([vw]){filter:grayscale(1)}
-html[data-color-filter=protanopia] body>*:not(.a11y-panel):not(.a11y-toggle):not(.a11y-wrap):not(.a11y-toast):not(.a11y-cursor-indicator):not([vw]){filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix type='matrix' values='.567 .433 0 0 0 .558 .442 0 0 0 0 .242 .758 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E%23p") saturate(1.7) contrast(1.28)}
-html[data-color-filter=deuteranopia] body>*:not(.a11y-panel):not(.a11y-toggle):not(.a11y-wrap):not(.a11y-toast):not(.a11y-cursor-indicator):not([vw]){filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='d' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix type='matrix' values='.625 .375 0 0 0 .7 .3 0 0 0 0 .3 .7 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E%23d") saturate(1.7) contrast(1.28)}
-html[data-color-filter=tritanopia] body>*:not(.a11y-panel):not(.a11y-toggle):not(.a11y-wrap):not(.a11y-toast):not(.a11y-cursor-indicator):not([vw]){filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix type='matrix' values='.95 .05 0 0 0 0 .433 .567 0 0 0 .475 .525 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E%23t") saturate(1.7) contrast(1.28)}
 :focus-visible{outline:3px solid #2563eb;outline-offset:3px}@media(max-width:600px){.a11y-panel{right:8px;bottom:66px;width:calc(100vw - 16px);padding:12px}}@media(max-width:390px){.a11y-grid,.a11y-landing-actions{grid-template-columns:1fr}.a11y-action{min-height:52px}.a11y-shortcuts dl>div{align-items:flex-start;flex-direction:column;gap:3px}.a11y-shortcuts dd{text-align:left}}
 html[data-font-level=max] .a11y-panel{width:min(460px,calc(100vw - 20px))}html[data-font-level=max] .a11y-grid{grid-template-columns:1fr}html[data-font-level=max] .a11y-action{min-height:54px}@media(max-width:1100px){html[data-font-level=max] .hero-grid,html[data-font-level=max] .solution-grid,html[data-font-level=max] .metrics-grid,html[data-font-level=max] .team-grid,html[data-font-level=max] .support-grid{grid-template-columns:1fr!important}}
 
 /* Filtros globais com prévia e pistas visuais que não dependem apenas da cor. */
-html[data-color-filter=vivid] body>*:not(.a11y-panel):not(.a11y-toggle):not(.a11y-wrap):not(.a11y-toast):not(.a11y-cursor-indicator):not([vw]){filter:saturate(1.85) contrast(1.24)}
 .a11y-filter-preview{display:grid;grid-template-columns:repeat(4,1fr);height:18px;margin-top:8px;overflow:hidden;border:1px solid #64748b;border-radius:999px}.a11y-filter-preview span:nth-child(1){background:#d7191c}.a11y-filter-preview span:nth-child(2){background:#fdae61}.a11y-filter-preview span:nth-child(3){background:#2c7bb6}.a11y-filter-preview span:nth-child(4){background:#19a974}.a11y-filter-description{min-height:2.4em;margin:6px 0 0;color:#475569;font-size:.72rem;line-height:1.35}
-html[data-color-filter=protanopia] .a11y-filter-preview{filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='p' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix type='matrix' values='.567 .433 0 0 0 .558 .442 0 0 0 0 .242 .758 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E%23p") saturate(1.7) contrast(1.28)}html[data-color-filter=deuteranopia] .a11y-filter-preview{filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='d' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix type='matrix' values='.625 .375 0 0 0 .7 .3 0 0 0 0 .3 .7 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E%23d") saturate(1.7) contrast(1.28)}html[data-color-filter=tritanopia] .a11y-filter-preview{filter:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t' color-interpolation-filters='sRGB'%3E%3CfeColorMatrix type='matrix' values='.95 .05 0 0 0 0 .433 .567 0 0 0 .475 .525 0 0 0 0 0 1 0'/%3E%3C/filter%3E%3C/svg%3E%23t") saturate(1.7) contrast(1.28)}html[data-color-filter=vivid] .a11y-filter-preview{filter:saturate(1.85) contrast(1.24)}html[data-color-filter=grayscale] .a11y-filter-preview{filter:grayscale(1)}
-html:not([data-color-filter=none]) body a{text-decoration-thickness:2px;text-underline-offset:.16em}html:not([data-color-filter=none]) body button:focus-visible,html:not([data-color-filter=none]) body a:focus-visible{outline:3px solid currentColor!important;outline-offset:3px}html:not([data-color-filter=none]) body .ui-alert,html:not([data-color-filter=none]) body [class*=badge]{border:2px solid currentColor}
+html[data-color-filter]:not([data-color-filter=none]) body a{text-decoration-thickness:2px;text-underline-offset:.16em}html[data-color-filter]:not([data-color-filter=none]) body button:focus-visible,html[data-color-filter]:not([data-color-filter=none]) body a:focus-visible{outline:3px solid currentColor!important;outline-offset:3px}html[data-color-filter]:not([data-color-filter=none]) body .ui-alert,html[data-color-filter]:not([data-color-filter=none]) body [class*=badge]{border:2px solid currentColor}
 html[data-theme=dark] .a11y-filter-description,html.a11y-contrast .a11y-filter-description{color:#fff}
-
-/* VLibras público: o botão oficial é posicionado pelo JavaScript nas telas internas. */
-
-/* Evita o segundo botão de acesso criado pelo VLibras. */
-[vw-access-button][data-librashub-vlibras-duplicate="true"],
-.vpw-access-button[data-librashub-vlibras-duplicate="true"]{
-  display:none!important;
-  visibility:hidden!important;
-  pointer-events:none!important;
-}
-
-/* Mantém o tradutor inteiramente visível e utilizável nas telas internas. */
-body:not(.app-preview) [vw-access-button],body:not(.app-preview) .vpw-access-button{width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important;max-width:52px!important;max-height:52px!important;overflow:visible!important;border-radius:14px!important;background-size:contain!important;background-position:center!important;background-repeat:no-repeat!important;box-shadow:0 10px 28px rgba(23,71,232,.28)!important}
-body:not(.app-preview) [vw-plugin-wrapper]{max-width:min(420px,calc(100vw - 24px))!important;max-height:calc(100dvh - 24px)!important}
-@media(max-width:600px){body:not(.app-preview) [vw-access-button],body:not(.app-preview) .vpw-access-button{right:10px!important;width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;max-width:48px!important;max-height:48px!important}}
-
-/* Landing: o tradutor de Libras fica disponível apenas nas telas internas. */
-body.app-preview [vw],body.app-preview [vw-access-button],body.app-preview .vpw-access-button{display:none!important;visibility:hidden!important;pointer-events:none!important}
 
 /* Posicionamento responsivo dos controles da Landing. */
 body.app-preview .a11y-toggle{
@@ -467,3 +443,19 @@ body.app-preview.a11y-dialog-open .a11y-panel {
     overflow-y: auto !important;
   }
 }
+
+
+/* Aplique no elemento raiz para manter menus, painéis e conteúdo na mesma paleta. */
+.a11y-filter-defs { position: absolute; pointer-events: none; }
+@media (forced-colors: none) {
+  html[data-color-filter="protanopia"] { filter: url("#lh-protanopia"); }
+  html[data-color-filter="deuteranopia"] { filter: url("#lh-deuteranopia"); }
+  html[data-color-filter="tritanopia"] { filter: url("#lh-tritanopia"); }
+  html[data-color-filter="grayscale"] { filter: grayscale(1); }
+  html[data-color-filter="vivid"] { filter: saturate(1.45) contrast(1.1); }
+}
+html[data-color-filter].a11y-contrast { filter: none; }
+body:not(.app-preview) .a11y-toggle { right:auto; left:max(.75rem, env(safe-area-inset-left)); display:grid; place-items:center; }
+body:not(.app-preview) .a11y-panel:not(.settings-a11y .a11y-panel) { right:auto; left:max(.75rem, env(safe-area-inset-left)); }
+body:not(.app-preview) .a11y-toggle__icon { display:grid!important; place-items:center; width:1.5rem; height:1.5rem; font-size:1.5rem; line-height:1; }
+body:not(.app-preview) .a11y-backdrop:not([hidden]) { position:fixed; inset:0; z-index:99989; background:rgb(0 0 0 / .42); }

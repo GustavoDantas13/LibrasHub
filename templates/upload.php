@@ -3,6 +3,7 @@
 session_start();
 
 require_once "configs/config.php";
+$_SESSION["translator_upload_csrf"] ??= bin2hex(random_bytes(32));
 
 $usuarioLogado = false;
 $ehAdmin = false;
@@ -77,7 +78,7 @@ if (!empty($_SESSION["usuario_id"])) {
 
 <link
     rel="stylesheet"
-    href="../static/css/style.css"
+    href="../static/css/style.css?v=80"
 >
 
 
@@ -1103,6 +1104,7 @@ body{
 </style>
 
 <link rel="stylesheet" href="../static/css/sidebar.css">
+<link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
 
 
@@ -1535,6 +1537,7 @@ async function salvarHistorico(
                     "ajax/salvar_historico.php",
                     {
                         method:"POST",
+                        headers: {"X-CSRF-Token": <?= json_encode($_SESSION["translator_upload_csrf"]) ?>},
                         body:formData
                     }
                 );
@@ -2224,6 +2227,7 @@ uploadForm.addEventListener(
                     "ajax/analisar.php",
                     {
                         method:"POST",
+                        headers: {"X-CSRF-Token": <?= json_encode($_SESSION["translator_upload_csrf"]) ?>},
                         body:formData
                     }
                 );
@@ -2659,161 +2663,7 @@ renderizarArquivos();
 
 <!-- MENU MOBILE -->
 
-<button
-    class="menu-toggle"
-    id="menuToggle"
-    type="button"
-    aria-label="Abrir menu"
-    aria-expanded="false"
-    aria-controls="sidebarMenu"
->
-    &#9776;
-</button>
 
-
-<div
-    class="sidebar-overlay"
-    id="sidebarOverlay"
-></div>
-
-
-<script>
-(function(){
-
-    var btn =
-        document.getElementById(
-            "menuToggle"
-        );
-
-    var sidebar =
-        document.querySelector(
-            ".sidebar"
-        );
-
-    var overlay =
-        document.getElementById(
-            "sidebarOverlay"
-        );
-
-    if(
-        !btn ||
-        !sidebar ||
-        !overlay
-    ){
-        return;
-    }
-
-    function openMenu(){
-
-        sidebar.classList.add(
-            "open"
-        );
-
-        overlay.classList.add(
-            "open"
-        );
-
-        btn.innerHTML =
-            "&#10005;";
-
-        btn.setAttribute(
-            "aria-label",
-            "Fechar menu"
-        );
-
-        btn.setAttribute(
-            "aria-expanded",
-            "true"
-        );
-
-        document.body.style.overflow =
-            "hidden";
-    }
-
-    function closeMenu(){
-
-        sidebar.classList.remove(
-            "open"
-        );
-
-        overlay.classList.remove(
-            "open"
-        );
-
-        btn.innerHTML =
-            "&#9776;";
-
-        btn.setAttribute(
-            "aria-label",
-            "Abrir menu"
-        );
-
-        btn.setAttribute(
-            "aria-expanded",
-            "false"
-        );
-
-        document.body.style.overflow =
-            "";
-    }
-
-    btn.addEventListener(
-        "click",
-        function(){
-
-            sidebar.classList.contains(
-                "open"
-            )
-                ? closeMenu()
-                : openMenu();
-        }
-    );
-
-    overlay.addEventListener(
-        "click",
-        closeMenu
-    );
-
-    sidebar
-        .querySelectorAll("a")
-        .forEach(
-            function(a){
-
-                a.addEventListener(
-                    "click",
-                    closeMenu
-                );
-            }
-        );
-
-    document.addEventListener(
-        "keydown",
-        function(event){
-
-            if(
-                event.key === "Escape" &&
-                sidebar.classList.contains("open")
-            ){
-                closeMenu();
-            }
-        }
-    );
-
-    window.addEventListener(
-        "resize",
-        function(){
-
-            if(
-                window.innerWidth > 900 &&
-                sidebar.classList.contains("open")
-            ){
-                closeMenu();
-            }
-        }
-    );
-
-})();
-</script>
 
 
 
@@ -2861,7 +2711,8 @@ renderizarArquivos();
 </script>
 
 
-<script src="../static/js/acessibility.js?v=67" defer></script>
+<script src="../static/js/acessibility.js?v=82" defer></script>
+<?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>
 
 </html>

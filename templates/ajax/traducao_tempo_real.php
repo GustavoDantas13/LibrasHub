@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../configs/api.php';
+require_once __DIR__ . '/../configs/python.php';
 
 header(
     "Content-Type: application/json; charset=utf-8"
@@ -15,31 +17,13 @@ error_reporting(
 
 require_once __DIR__ . "/../configs/config.php";
 
-if (empty($_SESSION["usuario_id"])) {
-    http_response_code(401);
-    echo json_encode(["status" => "erro", "error" => "Usuário não autenticado."]);
-    exit;
+apiMethod('POST');
+if (empty($_SESSION['usuario_id'])) {
+    apiReply(401, ['status' => 'erro', 'message' => 'Faça login para continuar.']);
 }
-
-
-if (
-    $_SERVER["REQUEST_METHOD"]
-    !==
-    "POST"
-) {
-
-    http_response_code(
-        405
-    );
-
-    echo json_encode([
-        "status" => "erro",
-        "error" => "Método não permitido."
-    ]);
-
-    exit;
-}
-
+apiCsrf('translator_reader_csrf', $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null);
+$readerId = (int) $_SESSION['usuario_id'];
+session_write_close();
 
 if (
     !isset(
@@ -47,16 +31,10 @@ if (
     )
 ) {
 
-    http_response_code(
-        400
-    );
-
-    echo json_encode([
+    apiReply(400, [
         "status" => "erro",
         "error" => "Nenhum frame recebido pelo PHP."
     ]);
-
-    exit;
 }
 
 
@@ -66,26 +44,24 @@ if (
     UPLOAD_ERR_OK
 ) {
 
-    http_response_code(
-        400
-    );
-
-    echo json_encode([
+    apiReply(400, [
         "status" => "erro",
         "error" => "Erro no upload do frame.",
         "codigo" => $_FILES["frame"]["error"]
     ]);
-
-    exit;
 }
 
 
-$tempDir =
-    __DIR__
-    .
-    DIRECTORY_SEPARATOR
-    .
-    "temp";
+$frame = $_FILES['frame'];
+if (($frame['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK
+    || !is_string($frame['tmp_name'] ?? null)
+    || !is_uploaded_file($frame['tmp_name'])
+    || ($frame['size'] ?? 0) < 1 || $frame['size'] > 4 * 1024 * 1024
+    || (new finfo(FILEINFO_MIME_TYPE))->file($frame['tmp_name']) !== 'image/jpeg') {
+    apiReply(422, ['status' => 'erro', 'message' => 'Envie um quadro JPEG válido de até 4 MB.']);
+}
+
+$tempDir = sys_get_temp_dir();
 
 
 if (
@@ -102,16 +78,10 @@ if (
         )
     ) {
 
-        http_response_code(
-            500
-        );
-
-        echo json_encode([
+        apiReply(500, [
             "status" => "erro",
             "error" => "Não foi possível criar a pasta temporária."
         ]);
-
-        exit;
     }
 }
 
@@ -143,18 +113,16 @@ if (
     )
 ) {
 
-    http_response_code(
-        500
-    );
-
-    echo json_encode([
+    apiReply(500, [
         "status" => "erro",
         "error" => "Não foi possível salvar o frame temporariamente."
     ]);
-
-    exit;
 }
 
+
+register_shutdown_function(static function () use ($caminho): void {
+    if (is_file($caminho)) @unlink($caminho);
+});
 
 if (
     !function_exists(
@@ -166,16 +134,10 @@ if (
         $caminho
     );
 
-    http_response_code(
-        500
-    );
-
-    echo json_encode([
+    apiReply(500, [
         "status" => "erro",
         "error" => "A extensão cURL do PHP não está habilitada."
     ]);
-
-    exit;
 }
 
 
@@ -188,7 +150,7 @@ curl_setopt_array(
     [
 
         CURLOPT_URL =>
-            "http://127.0.0.1:5000/traducao_tempo_real",
+            pythonTranslatorUrl("/traducao_tempo_real"),
 
         CURLOPT_POST =>
             true,
@@ -251,70 +213,17 @@ if (
 }
 
 
-if (
-    $resposta === false
-    ||
-    $erroCurl !== ""
-) {
-
-    http_response_code(
-        502
-    );
-
-    echo json_encode([
-        "status" => "erro",
-        "error" => (
-            "Não foi possível conectar ao servidor Python: "
-            .
-            $erroCurl
-        )
-    ]);
-
-    exit;
+if ($resposta === false || $codigoHttp < 200 || $codigoHttp >= 300) {
+    error_log("Falha de comunicação com o tradutor (HTTP {$codigoHttp}).");
+    apiReply(502, ['status' => 'erro', 'message' => 'Reconhecimento temporariamente indisponível.']);
 }
-
-
-if (
-    $codigoHttp <= 0
-) {
-
-    http_response_code(
-        502
-    );
-
-    echo json_encode([
-        "status" => "erro",
-        "error" => "O Flask não respondeu à requisição."
-    ]);
-
-    exit;
-}
-
-
-$json =
-    json_decode(
-        $resposta,
-        true
-    );
-
-
-if (
-    !is_array(
-        $json
-    )
-) {
-
-    http_response_code(
-        502
-    );
-
-    echo json_encode([
-        "status" => "erro",
-        "error" => "O Python retornou uma resposta inválida.",
-        "resposta_python" => $resposta
-    ]);
-
-    exit;
+try {
+    $json = json_decode($resposta, true, 512, JSON_THROW_ON_ERROR);
+    if (!is_array($json) || !is_string($json['status'] ?? null)) {
+        throw new UnexpectedValueException('Status do tradutor inválido.');
+    }
+} catch (JsonException | UnexpectedValueException $error) {
+    apiReply(502, ['status' => 'erro', 'message' => 'Resposta inválida do tradutor.']);
 }
 
 // Registra somente traduções confirmadas. Frames de análise e resultados
@@ -335,23 +244,28 @@ if (($json["status"] ?? "") === "traduzido") {
                 $idGesto = $idEncontrado ? (int) $idEncontrado : null;
             }
 
+            $pdo->beginTransaction();
+            $owner = $pdo->prepare('SELECT id_usuario FROM usuario WHERE id_usuario = ? FOR UPDATE');
+            $owner->execute([$readerId]);
             $duplicado = $pdo->prepare(
                 "SELECT id_historico FROM historico
                  WHERE id_usuario = ? AND origem = 'camera_tempo_real'
                    AND texto_resultado = ? AND criado_em >= DATE_SUB(NOW(), INTERVAL 8 SECOND)
                  LIMIT 1"
             );
-            $duplicado->execute([(int) $_SESSION["usuario_id"], $textoHistorico]);
+            $duplicado->execute([$readerId, $textoHistorico]);
 
             if (!$duplicado->fetchColumn()) {
                 $historicoStmt = $pdo->prepare(
                     "INSERT INTO historico (id_usuario,id_gesto,url_arquivo,origem,texto_resultado)
                      VALUES (?,?,NULL,'camera_tempo_real',?)"
                 );
-                $historicoStmt->execute([(int) $_SESSION["usuario_id"], $idGesto, $textoHistorico]);
+                $historicoStmt->execute([$readerId, $idGesto, $textoHistorico]);
                 $json["historico_registrado"] = true;
             }
+            $pdo->commit();
         } catch (PDOException $historicoError) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
             // A tradução continua sendo devolvida mesmo se o histórico estiver
             // temporariamente indisponível ou a migração ainda não foi aplicada.
             $json["historico_registrado"] = false;
@@ -360,13 +274,4 @@ if (($json["status"] ?? "") === "traduzido") {
 }
 
 
-http_response_code(
-    $codigoHttp
-);
-
-
-echo json_encode(
-    $json,
-    JSON_UNESCAPED_UNICODE |
-    JSON_UNESCAPED_SLASHES
-);
+apiReply(200, $json);

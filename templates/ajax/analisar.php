@@ -1,4 +1,11 @@
 <?php
+require_once __DIR__ . '/../configs/api.php';
+require_once __DIR__ . '/../configs/python.php';
+
+require_once __DIR__ . '/../configs/config.php';
+apiMethod('POST');
+if (empty($_SESSION['usuario_id'])) apiReply(401, ['message' => 'Faça login para continuar.']);
+apiCsrf('translator_upload_csrf', $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null);
 
 header(
     "Content-Type: application/json; charset=utf-8"
@@ -27,18 +34,7 @@ function responder(
     array $dados,
     int $codigo = 200
 ): void {
-
-    http_response_code(
-        $codigo
-    );
-
-    echo json_encode(
-        $dados,
-        JSON_UNESCAPED_UNICODE |
-        JSON_UNESCAPED_SLASHES
-    );
-
-    exit;
+    apiReply($codigo, $dados);
 }
 
 
@@ -55,12 +51,7 @@ if (
 }
 
 
-$tempDir =
-    __DIR__
-    .
-    DIRECTORY_SEPARATOR
-    .
-    "temp";
+$tempDir = sys_get_temp_dir();
 
 
 if (
@@ -85,6 +76,11 @@ if (
 $postFields = [];
 
 $temporarios = [];
+register_shutdown_function(static function () use (&$temporarios): void {
+    foreach ($temporarios as $path) {
+        if (is_file($path)) @unlink($path);
+    }
+});
 
 
 $nomes =
@@ -174,10 +170,7 @@ for (
         .
         DIRECTORY_SEPARATOR
         .
-        uniqid(
-            "analise_",
-            true
-        )
+        bin2hex(random_bytes(24))
         .
         "_"
         .
@@ -258,7 +251,7 @@ curl_setopt_array(
     $curl,
     [
         CURLOPT_URL =>
-            "http://127.0.0.1:5000/analisar",
+            pythonTranslatorUrl("/analisar"),
 
         CURLOPT_POST =>
             true,

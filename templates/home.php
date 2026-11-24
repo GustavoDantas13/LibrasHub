@@ -57,7 +57,7 @@ $ehAdmin =
 <link rel="icon" type="image/png" href="../static/images/librashub-logo.png">
 <title>LibrasHub – Início</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.0/css/all.min.css" integrity="sha512-ApSLB1Pd3/bZN8fWB/RG9YhN/7bd9Hkf3AGaE2mPfebjrxagjuBtx2GcgdqIlJkUzwylBo61r9Xa9NmgBI0swA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
-<link rel="stylesheet" href="../static/css/style.css">
+<link rel="stylesheet" href="../static/css/style.css?v=80">
 
 <!-- aplica tema antes do paint para evitar flash -->
 <script>
@@ -806,10 +806,11 @@ img {
   .hero-visual-icon { transition: none !important; animation: none !important; }
 }
 </style>
-<link rel="stylesheet" href="../static/css/app-shell.css">
+<link rel="stylesheet" href="../static/css/app-shell.css?v=80">
 <link rel="stylesheet" href="../static/css/sidebar.css">
+<link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
-<body class="app-shell app-dashboard">
+<body class="app-shell app-dashboard internal-home">
 
 <!-- ══ SIDEBAR ══════════════════════════════════════════ -->
 <?php $sidebarId = "sidebarNav"; include __DIR__ . "/partials/sidebar.php"; ?>
@@ -826,7 +827,7 @@ img {
       </div>
       <h1>Tradução de Libras<br>e comunidade<br><em>em um só lugar</em></h1>
       <p class="hero-desc">
-        O LibrasHub usa tecnologia assistiva para aproximar pessoas surdas e ouvintes. Traduza sinais, envie conteúdos para análise e participe de uma comunidade criada para tornar a comunicação mais acessível.
+        O LibrasHub usa tecnologia assistiva para aproximar pessoas surdas e ouvintes. Traduza sinais e participe de uma comunidade criada para tornar a comunicação mais acessível.
       </p>
       <div class="hero-cta">
         <a class="btn-cta btn-cta-primary" href="leitor.php">
@@ -846,24 +847,6 @@ img {
   </div>
 
   <div class="divider"></div>
-
-  <!-- ── NÚMEROS ──────────────────────────────────────── -->
-  <div class="stats-strip">
-    <div class="stats-inner">
-      <div class="stat-item reveal reveal-delay-1">
-        <div class="stat-num">3</div>
-        <div class="stat-label">Recursos integrados em uma plataforma</div>
-      </div>
-      <div class="stat-item reveal reveal-delay-2">
-        <div class="stat-num">IA</div>
-        <div class="stat-label">Processamento inteligente de sinais</div>
-      </div>
-      <div class="stat-item reveal reveal-delay-3">
-        <div class="stat-num">Web</div>
-        <div class="stat-label">Acesso direto pelo navegador</div>
-      </div>
-    </div>
-  </div>
 
   <!-- ── SEÇÃO: LEITOR ────────────────────────────────── -->
   <div class="section">
@@ -912,80 +895,6 @@ img {
   </div>
 
   <div class="divider"></div>
-
-  <!-- ── SEÇÃO: UPLOAD ────────────────────────────────── -->
-  <div class="section">
-    <div class="reveal">
-      <div class="eyebrow">Análise de mídia</div>
-      <div class="section-h2">Tradução por Upload</div>
-      <div class="section-desc">Já possui uma imagem ou vídeo com sinais de Libras? Envie o arquivo para o sistema analisar sem precisar usar a câmera ao vivo.</div>
-    </div>
-
-    <div class="tool-block flip reveal">
-      <div class="tool-visual">
-        <div class="tool-badge">Sem login</div>
-        <div class="tool-visual-ico"><i class="fa-solid fa-arrow-up-from-bracket" aria-hidden="true"></i></div>
-        <div class="tool-visual-lbl">Imagem ou vídeo para análise</div>
-      </div>
-      <div class="tool-text">
-        <div class="tool-chip">Processamento inteligente</div>
-        <div class="tool-h3">Analise conteúdo já gravado</div>
-        <p class="tool-p">
-          O módulo de Upload permite enviar mídias que já estão no dispositivo. O arquivo segue para o mesmo ecossistema de reconhecimento do LibrasHub, mantendo a tradução centralizada na plataforma.
-        </p>
-        <div class="tool-steps">
-          <div class="tool-step">
-            <div class="step-num green">1</div>
-            <div class="step-txt"><strong>Escolha:</strong> selecione ou arraste a imagem ou vídeo que deseja analisar.</div>
-          </div>
-          <div class="tool-step">
-            <div class="step-num green">2</div>
-            <div class="step-txt"><strong>Envie:</strong> confira o arquivo selecionado e inicie a tradução pela própria página de Upload.</div>
-          </div>
-          <div class="tool-step">
-            <div class="step-num green">3</div>
-            <div class="step-txt"><strong>Receba:</strong> acompanhe o processamento e visualize os sinais reconhecidos pelo sistema.</div>
-          </div>
-        </div>
-        <a class="btn-tool btn-tool-green" href="upload.php">
-          <i class="fa-solid fa-upload"></i> Traduzir um arquivo
-        </a>
-      </div>
-    </div>
-  </div>
-
-  <!-- ── SEÇÃO: DICAS ─────────────────────────────────── -->
-  <div class="stats-strip">
-    <div class="comm-inner">
-      <div class="reveal">
-        <div class="eyebrow">Por trás do LibrasHub</div>
-        <div class="section-h2">Tecnologia pensada para acessibilidade</div>
-        <div class="section-desc">O projeto combina reconhecimento visual, inteligência artificial e recursos comunitários para reduzir barreiras de comunicação.</div>
-      </div>
-      <div class="tips-grid">
-        <div class="tip-card reveal reveal-delay-1">
-          <span class="tip-ico"><i class="fa-regular fa-lightbulb" style="color: #fdbe00;"></i></span>
-          <div class="tip-title">Visão Computacional</div>
-          <div class="tip-desc">A câmera fornece os quadros usados pelo sistema para localizar e interpretar características dos sinais.</div>
-        </div>
-        <div class="tip-card reveal reveal-delay-2">
-          <span class="tip-ico"><i class="fa-solid fa-hand" style="color: #fdbe00;"></i></span>
-          <div class="tip-title">Inteligência Artificial</div>
-          <div class="tip-desc">O modelo treinado identifica padrões das sequências capturadas e retorna os gestos reconhecidos.</div>
-        </div>
-        <div class="tip-card reveal reveal-delay-3">
-          <span class="tip-ico"><i class="fa-solid fa-bullseye" style="color: #fdbe00;"></i></span>
-          <div class="tip-title">Acessibilidade</div>
-          <div class="tip-desc">Tema escuro, alto contraste, ajuste de fonte e leitura em voz alta ajudam a adaptar a experiência ao usuário.</div>
-        </div>
-        <div class="tip-card reveal reveal-delay-4">
-          <span class="tip-ico"><i class="fa-solid fa-ruler" style="color: #fdbe00;"></i></span>
-          <div class="tip-title">Comunidade</div>
-          <div class="tip-desc">Tecnologia e participação caminham juntas: a plataforma também cria espaço para troca de experiências e conhecimento.</div>
-        </div>
-      </div>
-    </div>
-  </div>
 
   <!-- ── SEÇÃO: COMUNIDADE ────────────────────────────── -->
   <div class="comm-wrap">
@@ -1044,11 +953,45 @@ img {
     </div>
   </div>
 
+  <div class="divider"></div>
+  <!-- ── SEÇÃO: DICAS ─────────────────────────────────── -->
+  <div class="stats-strip">
+    <div class="comm-inner">
+      <div class="reveal">
+        <div class="eyebrow">Por trás do LibrasHub</div>
+        <div class="section-h2">Tecnologia pensada para acessibilidade</div>
+        <div class="section-desc">O projeto combina reconhecimento visual, inteligência artificial e recursos comunitários para reduzir barreiras de comunicação.</div>
+      </div>
+      <div class="tips-grid">
+        <div class="tip-card reveal reveal-delay-1">
+          <span class="tip-ico"><i class="fa-regular fa-lightbulb" style="color: #fdbe00;"></i></span>
+          <div class="tip-title">Visão Computacional</div>
+          <div class="tip-desc">A câmera fornece os quadros usados pelo sistema para localizar e interpretar características dos sinais.</div>
+        </div>
+        <div class="tip-card reveal reveal-delay-2">
+          <span class="tip-ico"><i class="fa-solid fa-hand" style="color: #fdbe00;"></i></span>
+          <div class="tip-title">Inteligência Artificial</div>
+          <div class="tip-desc">O modelo treinado identifica padrões das sequências capturadas e retorna os gestos reconhecidos.</div>
+        </div>
+        <div class="tip-card reveal reveal-delay-3">
+          <span class="tip-ico"><i class="fa-solid fa-bullseye" style="color: #fdbe00;"></i></span>
+          <div class="tip-title">Acessibilidade</div>
+          <div class="tip-desc">Tema escuro, alto contraste, ajuste de fonte e leitura em voz alta ajudam a adaptar a experiência ao usuário.</div>
+        </div>
+        <div class="tip-card reveal reveal-delay-4">
+          <span class="tip-ico"><i class="fa-solid fa-ruler" style="color: #fdbe00;"></i></span>
+          <div class="tip-title">Comunidade</div>
+          <div class="tip-desc">Tecnologia e participação caminham juntas: a plataforma também cria espaço para troca de experiências e conhecimento.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ── FOOTER ────────────────────────────────────────── -->
   <footer class="hw-footer" role="contentinfo">
     <div class="footer-logo">
       <img src="../static/images/librashub-logo.png" alt="" class="logo-img" style="width:22px;height:22px;">
-      LibrasHub
+      <span class="librashub-wordmark"><span>Libras</span><span>Hub</span></span>
     </div>
     <div class="footer-links">
       <a href="ajuda.php">Ajuda</a>
@@ -1060,6 +1003,7 @@ img {
 
 </div><!-- /.content -->
 
-<script src="../static/js/acessibility.js?v=67" defer></script>
+<script src="../static/js/acessibility.js?v=82" defer></script>
+<?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>
 </html>

@@ -1,30 +1,23 @@
 <?php
+require_once __DIR__ . '/../configs/api.php';
+
+require_once __DIR__ . '/../configs/config.php';
+apiMethod('POST');
+if (empty($_SESSION['usuario_id'])) apiReply(401, ['message' => 'Faça login para continuar.']);
+apiCsrf('translator_upload_csrf', $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null);
 
 header(
     "Content-Type: application/json; charset=utf-8"
 );
 
-session_start();
 
-require_once "../configs/config.php";
 
 
 function responder(
     array $dados,
     int $codigo = 200
 ): void {
-
-    http_response_code(
-        $codigo
-    );
-
-    echo json_encode(
-        $dados,
-        JSON_UNESCAPED_UNICODE |
-        JSON_UNESCAPED_SLASHES
-    );
-
-    exit;
+    apiReply($codigo, $dados);
 }
 
 

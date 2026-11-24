@@ -14,9 +14,13 @@ ensureSocialSchema($pdo);
 $viewerId = (int)$_SESSION['usuario_id'];
 $profileId = max(1, (int)($_GET['id'] ?? $viewerId));
 if($profileId!==$viewerId){
+ try {
  $check=$pdo->prepare('SELECT 1 FROM social_relacoes_usuario WHERE st_bloqueado=1 AND ((id_usuario=? AND id_usuario_alvo=?) OR (id_usuario=? AND id_usuario_alvo=?)) LIMIT 1');
  $check->execute([$profileId,$viewerId,$viewerId,$profileId]);
  if($check->fetchColumn()){http_response_code(404);echo 'Perfil indisponível.';exit;}
+ } catch (PDOException $error) {
+     if ($error->getCode() !== '42S02') throw $error;
+ }
 }
 $stmt = $pdo->prepare('SELECT id_usuario,nm_usuario,social_handle,foto_perfil,banner_perfil,status_visibilidade,ultimo_acesso_em,tp_usuario,is_community_user,dt_usuario FROM usuario WHERE id_usuario=? LIMIT 1');
 $stmt->execute([$profileId]);
@@ -68,7 +72,12 @@ $stmt->execute([$viewerId, $profileId]);
 $posts = $stmt->fetchAll(PDO::FETCH_ASSOC);
 // Compatibilidade com as duas versões do esquema de anexos (campos antigos e mnemônicos).
 // SHOW COLUMNS é usado em vez de information_schema, que pode estar restrito no XAMPP.
-$attachmentColumns = $pdo->query('SHOW COLUMNS FROM `social_post_anexos`')->fetchAll(PDO::FETCH_COLUMN);
+try {
+    $attachmentColumns = $pdo->query('SHOW COLUMNS FROM `social_post_anexos`')->fetchAll(PDO::FETCH_COLUMN);
+} catch (PDOException $error) {
+    if ($error->getCode() !== '42S02') throw $error;
+    $attachmentColumns = [];
+}
 $attachmentColumn = static function (array $options) use ($attachmentColumns): ?string {
     foreach ($options as $option) {
         if (in_array($option, $attachmentColumns, true)) return $option;
@@ -80,7 +89,7 @@ $nameColumn = $attachmentColumn(['nm_arquivo', 'nome_arquivo']);
 $mimeColumn = $attachmentColumn(['cd_tipo_mime', 'mime_type', 'tipo_mime']);
 $orderColumn = $attachmentColumn(['nr_ordem', 'ordem', 'id_anexo', 'id']);
 if ($pathColumn === null) {
-    error_log('[LibrasHub Perfil] social_post_anexos sem coluna de caminho reconhecida.');
+    if ($attachmentColumns) error_log('[LibrasHub Perfil] Coluna de anexos não reconhecida.');
     foreach ($posts as &$item) $item['anexos'] = [];
     unset($item);
 } else {
@@ -148,12 +157,13 @@ function profileDate(string $date): string
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <title><?= htmlspecialchars((string)$profile['nm_usuario']) ?> | LibrasHub</title>
   <link rel="icon" href="../static/images/librashub-logo.png">
-  <link rel="stylesheet" href="../static/css/style.css">
-  <link rel="stylesheet" href="../static/css/app-shell.css">
+  <link rel="stylesheet" href="../static/css/style.css?v=80">
+  <link rel="stylesheet" href="../static/css/app-shell.css?v=80">
   <link rel="stylesheet" href="../static/css/sidebar.css">
   <link rel="stylesheet" href="../static/css/profile-social.css">
   <link rel="stylesheet" href="../static/css/report-modal.css?v=66">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+<link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
 <body class="app-shell app-dashboard profile-page">
 <?php $sidebarId = 'sidebarMenu'; include __DIR__ . '/partials/sidebar.php'; ?>
@@ -257,13 +267,13 @@ function profileRoleBadge(role){if(role==='dono')return '<span class="profile-co
 function profileCommentTree(comments,postId){const grouped=new Map();comments.forEach(comment=>{const parent=Number(comment.id_comentario_pai)||0;if(!grouped.has(parent))grouped.set(parent,[]);grouped.get(parent).push(comment)});const render=comment=>`<article class="profile-comment" data-profile-comment="${Number(comment.id_comentario)}"><header><a href="perfil.php?id=${Number(comment.id_usuario)}">${profileEscape(comment.nm_usuario)}</a>${profileRoleBadge(comment.papel_comunidade)}<time>${profileEscape(comment.criado_em)}</time></header><p>${profileEscape(comment.conteudo)}</p><div class="profile-comment__actions"><button type="button" data-profile-comment-like class="${Number(comment.curtiu)?'is-active':''}"><i class="fa-${Number(comment.curtiu)?'solid':'regular'} fa-heart"></i><span>${Number(comment.total_curtidas)}</span></button><button type="button" data-profile-reply><i class="fa-solid fa-reply"></i>Responder</button>${Number(comment.id_usuario)!==PROFILE_VIEWER?`<button type="button" class="report-action" data-report-type="comentario" data-report-id="${Number(comment.id_comentario)}" data-report-label="Comentário de ${profileEscape(comment.nm_usuario)}" data-report-source="${profileEscape(location.pathname+location.search)}#post-${Number(postId)}"><i class="fa-regular fa-flag"></i>Denunciar</button>`:''}</div><form data-profile-reply-form hidden><input name="text" maxlength="1200" placeholder="Responder a ${profileEscape(comment.nm_usuario)}" required><button class="ui-button" aria-label="Enviar resposta"><i class="fa-solid fa-paper-plane"></i></button></form><div class="profile-comment__children">${(grouped.get(Number(comment.id_comentario))||[]).map(render).join('')}</div></article>`;return (grouped.get(0)||[]).map(render).join('')}
 function addProfileCommentAvatars(box,comments){comments.forEach(comment=>{const header=box.querySelector(`[data-profile-comment="${Number(comment.id_comentario)}"] > header`);if(!header||header.querySelector('.comment-avatar'))return;const avatar=document.createElement('span');avatar.className='comment-avatar';if(comment.foto_perfil){const image=document.createElement('img');image.src=comment.foto_perfil;image.alt=`Foto de ${comment.nm_usuario}`;avatar.append(image)}else{avatar.textContent=(comment.nm_usuario||'U').charAt(0).toUpperCase();avatar.setAttribute('aria-hidden','true')}header.prepend(avatar)});box.querySelectorAll('.profile-comment__children .profile-comment .report-action').forEach(button=>{button.innerHTML='<i class="fa-regular fa-flag"></i>Denunciar resposta';button.title='Denunciar esta resposta'})}
 async function loadProfileComments(post){const postId=Number(post.dataset.profilePost),box=post.querySelector('.profile-post__comments'),result=await profileApi('comments',{query:{post:postId}}),count=result.comments.length;box.innerHTML=`<div class="profile-comment-list">${profileCommentTree(result.comments,postId)||'<p class="profile-comments-empty">Nenhuma resposta ainda.</p>'}</div><form data-profile-comment-form><input name="text" maxlength="1200" placeholder="Escreva um comentário" required><button class="ui-button" aria-label="Enviar comentário"><i class="fa-solid fa-paper-plane"></i></button></form>`;addProfileCommentAvatars(box,result.comments);box.hidden=false;post.querySelector('[data-profile-comment-count]').textContent=count;post.querySelector('[data-profile-comment-label]').textContent=count===1?'comentário':'comentários';return count}
-document.querySelector('.profile-posts')?.addEventListener('click',async event=>{const post=event.target.closest('[data-profile-post]');if(!post)return;const toggle=event.target.closest('[data-profile-comments]'),reply=event.target.closest('[data-profile-reply]'),like=event.target.closest('[data-profile-comment-like]'),postId=Number(post.dataset.profilePost);try{if(toggle){const box=post.querySelector('.profile-post__comments');if(!box.hidden){box.hidden=true;toggle.setAttribute('aria-expanded','false')}else{await loadProfileComments(post);toggle.setAttribute('aria-expanded','true')}return}if(reply){const form=reply.closest('[data-profile-comment]').querySelector(':scope > [data-profile-reply-form]');form.hidden=!form.hidden;if(!form.hidden)form.elements.text.focus();return}if(like){const comment=like.closest('[data-profile-comment]'),result=await profileApi('toggle_comment_like',{fetch:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:PROFILE_CSRF,post:postId,comment:comment.dataset.profileComment})}});like.classList.toggle('is-active',result.liked);like.querySelector('i').className=`fa-${result.liked?'solid':'regular'} fa-heart`;like.querySelector('span').textContent=result.count}}catch(error){const box=post.querySelector('.profile-post__comments');box.hidden=false;box.innerHTML=`<div class="ui-alert ui-alert--error">${profileEscape(error.message)}</div>`}});
+document.querySelector('.profile-posts')?.addEventListener('click',async event=>{const post=event.target.closest('[data-profile-post]');if(!post)return;const toggle=event.target.closest('[data-profile-comments]'),reply=event.target.closest('[data-profile-reply]'),like=event.target.closest('[data-profile-comment-like]'),postId=Number(post.dataset.profilePost);try{if(toggle){const box=post.querySelector('.profile-post__comments');if(!box.hidden){box.hidden=true;toggle.setAttribute('aria-expanded','false')}else{await loadProfileComments(post);toggle.setAttribute('aria-expanded','true')}return}if(reply){const form=reply.closest('[data-profile-comment]').querySelector(':scope > [data-profile-reply-form]');form.hidden=!form.hidden;if(!form.hidden)form.elements.text.focus();return}if(like){const comment=like.closest('[data-profile-comment]'),result=await profileApi('toggle_comment_like',{fetch:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:PROFILE_CSRF,post:postId,comment:comment.dataset.profileComment,active:!like.classList.contains('is-active')})}});like.classList.toggle('is-active',result.liked);like.querySelector('i').className=`fa-${result.liked?'solid':'regular'} fa-heart`;like.querySelector('span').textContent=result.count}}catch(error){const box=post.querySelector('.profile-post__comments');box.hidden=false;box.innerHTML=`<div class="ui-alert ui-alert--error">${profileEscape(error.message)}</div>`}});
 document.querySelector('.profile-posts')?.addEventListener('submit',async event=>{const form=event.target.closest('[data-profile-comment-form],[data-profile-reply-form]');if(!form)return;event.preventDefault();const post=form.closest('[data-profile-post]'),postId=Number(post.dataset.profilePost),parent=form.matches('[data-profile-reply-form]')?Number(form.closest('[data-profile-comment]').dataset.profileComment):0,button=form.querySelector('button');button.disabled=true;try{await profileApi('add_comment',{fetch:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:PROFILE_CSRF,post:postId,parent,text:form.elements.text.value})}});await loadProfileComments(post)}catch(error){form.insertAdjacentHTML('beforebegin',`<div class="ui-alert ui-alert--error">${profileEscape(error.message)}</div>`)}finally{button.disabled=false}});
 </script>
 <?php if (!$isOwnProfile): ?>
 <script>
 const startChat=document.getElementById('startChat'),followUser=document.getElementById('followUser'),profileActionStatus=document.getElementById('profileActionStatus');
-followUser.addEventListener('click',async()=>{followUser.disabled=true;profileActionStatus.textContent='Atualizando...';try{const result=await profileApi('toggle_follow',{fetch:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:PROFILE_CSRF,user:<?= $profileId ?>})}});followUser.setAttribute('aria-pressed',String(result.following));followUser.querySelector('i').className=`fa-solid ${result.following?'fa-user-check':'fa-user-plus'}`;followUser.querySelector('span').textContent=result.following?'Deixar de seguir':'Seguir';followersCount.textContent=result.followers;profileActionStatus.textContent=result.message}catch(error){profileActionStatus.textContent=error.message}finally{followUser.disabled=false}});
+followUser.addEventListener('click',async()=>{followUser.disabled=true;profileActionStatus.textContent='Atualizando...';try{const result=await profileApi('toggle_follow',{fetch:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:PROFILE_CSRF,user:<?= $profileId ?>,active:followUser.getAttribute('aria-pressed')!=='true'})}});followUser.setAttribute('aria-pressed',String(result.following));followUser.querySelector('i').className=`fa-solid ${result.following?'fa-user-check':'fa-user-plus'}`;followUser.querySelector('span').textContent=result.following?'Deixar de seguir':'Seguir';followersCount.textContent=result.followers;profileActionStatus.textContent=result.message}catch(error){profileActionStatus.textContent=error.message}finally{followUser.disabled=false}});
 startChat.addEventListener('click',async()=>{startChat.disabled=true;const original=startChat.innerHTML;startChat.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i>Abrindo conversa...';profileActionStatus.textContent='';try{const result=await profileApi('start_private',{fetch:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:PROFILE_CSRF,user:<?= $profileId ?>})}});location.href='chats.php?tab=private&chat='+encodeURIComponent(result.id)}catch(error){profileActionStatus.textContent=error.message;startChat.disabled=false;startChat.innerHTML=original}});
 </script>
 <?php endif; ?>
@@ -275,8 +285,9 @@ adminPanel.querySelector('[data-close-admin-controls]')?.addEventListener('click
 adminPanel.addEventListener('click',async event=>{const punish=event.target.closest('[data-admin-punish]'),restore=event.target.closest('[data-admin-restore]'),remove=event.target.closest('[data-admin-delete]');if(!punish&&!restore&&!remove)return;let action,payload;if(remove){if(!confirm('Excluir permanentemente esta conta e todos os dados vinculados? Esta ação não pode ser desfeita.'))return;action='admin_delete_user';payload={user:<?= $profileId ?>}}else if(punish){const reason=adminReason.value.trim();if(reason.length<5){adminStatus.textContent='Informe um motivo com pelo menos 5 caracteres.';adminReason.focus();return}if(!confirm('Aplicar esta suspensão por 30 dias?'))return;action='admin_punish_user';payload={user:<?= $profileId ?>,type:punish.dataset.adminPunish,reason}}else{if(!confirm('Restaurar esta permissão agora?'))return;action='admin_restore_user_permission';payload={user:<?= $profileId ?>,type:restore.dataset.adminRestore}}const button=punish||restore||remove;button.disabled=true;adminStatus.textContent='Processando...';try{const result=await profileApi(action,{fetch:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csrf:PROFILE_CSRF,...payload})}});adminStatus.textContent=result.message;if(remove)setTimeout(()=>location.href='social.php',700);else setTimeout(()=>location.reload(),700)}catch(error){adminStatus.textContent=error.message;button.disabled=false}});
 </script>
 <?php endif; ?>
-<script src="../static/js/report-modal.js?v=66"></script>
+<script src="../static/js/report-modal.js?v=71"></script>
 <script>window.LibrasHubReports.init({api:'ajax/social_api.php',csrf:PROFILE_CSRF});</script>
-<script src="../static/js/acessibility.js?v=67" defer></script>
+<script src="../static/js/acessibility.js?v=82" defer></script>
+<?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>
 </html>

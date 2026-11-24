@@ -2007,8 +2007,8 @@ if (!empty($_SESSION["usuario_id"])) {
             }
         }
     </style>
-<link rel="stylesheet" href="static/css/app-shell.css">
-<link rel="stylesheet" href="static/css/accessibility.css">
+<link rel="stylesheet" href="static/css/app-shell.css?v=80">
+<link rel="stylesheet" href="static/css/accessibility.css?v=80">
 <style>
 /* O Index conserva a identidade clara original, sem herdar o amarelo das telas internas. */
 body.app-preview{
@@ -2024,6 +2024,7 @@ body.app-preview{
         var(--bg)!important;
 }
 </style>
+<link rel="stylesheet" href="static/css/layout.css?v=82">
 </head>
 
 <body class="app-shell app-preview">
@@ -2040,17 +2041,16 @@ body.app-preview{
         </a>
 
         <div class="nav-links" id="navLinks">
-            <a href="#problema">Problema</a>
+            <a href="#problema">Home</a>
             <a href="#solucao">Solução</a>
             <a href="#funciona">Como funciona</a>
             <a href="#tecnologia">Tecnologia</a>
-            <a href="#impacto">Impacto</a>
-            <a href="#equipe">Equipe</a>
-            <a href="#apoie">Apoie</a>
+
+
         </div>
 
         <div class="nav-actions">
-            <a class="nav-login" href="templates/login.php">Entrar</a>
+            <a class="nav-login" href="templates/Login.php">Entrar</a>
             <a class="nav-signup" href="templates/cadastro.php">Criar conta</a>
         </div>
 
@@ -2068,17 +2068,16 @@ body.app-preview{
 </nav>
 
 <div class="mobile-nav" id="mobileNav" aria-label="Menu mobile">
-    <a href="#problema" data-mobile-link>Problema</a>
+    <a href="#problema" data-mobile-link>Home</a>
     <a href="#solucao" data-mobile-link>Solução</a>
     <a href="#funciona" data-mobile-link>Como funciona</a>
     <a href="#tecnologia" data-mobile-link>Tecnologia</a>
-    <a href="#resultados" data-mobile-link>Resultados</a>
-    <a href="#impacto" data-mobile-link>Impacto</a>
-    <a href="#equipe" data-mobile-link>Equipe</a>
-    <a href="#apoie" data-mobile-link>Apoie o projeto</a>
+
+
+
 
     <div class="mobile-ctas">
-        <a class="btn-secondary" href="templates/login.php">Entrar</a>
+        <a class="btn-secondary" href="templates/Login.php">Entrar</a>
         <a class="btn-brand" href="templates/cadastro.php">Criar conta</a>
     </div>
 </div>
@@ -2098,14 +2097,12 @@ body.app-preview{
 
                 <h1 class="hero-title">
                     Comunicação não deveria ser um
-                    <span class="gradient-text">privilégio.</span>
+                    <span class="landing-highlight">privilégio.</span>
                 </h1>
 
                 <p class="hero-lead">
-                    Mais de <strong>10 milhões de pessoas surdas e com deficiência auditiva no Brasil</strong>
-                    convivem diariamente com barreiras de comunicação. Em uma sala de aula, entrevista,
-                    atendimento ou conversa simples, a ausência de ferramentas acessíveis ainda transforma
-                    autonomia em dependência.
+                    Pessoas surdas e com deficiência auditiva convivem diariamente com barreiras de comunicação. Em uma sala de aula, entrevista,
+                    atendimento ou conversa cotidiana, a falta de recursos acessíveis dificulta a participação e limita a autonomia.
                 </p>
 
                 <div class="hero-actions">
@@ -2190,7 +2187,7 @@ body.app-preview{
 
             <h2 class="section-title reveal">
                 Um ecossistema para
-                <span class="gradient-text">traduzir, compreender e conectar.</span>
+                <span class="landing-highlight">traduzir, compreender e conectar.</span>
             </h2>
 
             <p class="section-copy reveal">
@@ -2209,14 +2206,7 @@ body.app-preview{
                     </p>
                 </article>
 
-                <article class="card solution-card scroll-driven">
-                    <div class="icon-box"><i class="fa-solid fa-language"></i></div>
-                    <h3>Português → LIBRAS</h3>
-                    <p>
-                        A arquitetura já reserva o fluxo inverso para transformar texto ou fala em uma
-                        representação acessível em LIBRAS, ampliando a comunicação bidirecional.
-                    </p>
-                </article>
+
 
                 <article class="card solution-card scroll-driven">
                     <div class="icon-box"><i class="fa-solid fa-users"></i></div>
@@ -2266,7 +2256,7 @@ body.app-preview{
 
             <h2 class="section-title reveal">
                 Três passos.
-                <span class="gradient-text">Nenhuma complicação.</span>
+                <span class="landing-highlight">Nenhuma complicação.</span>
             </h2>
 
             <p class="section-copy reveal">
@@ -2279,8 +2269,7 @@ body.app-preview{
                     <div class="step-node">1</div>
                     <h3>Captura</h3>
                     <p>
-                        Use a câmera para sinais em LIBRAS, envie uma imagem/vídeo ou prepare a entrada
-                        por áudio e texto para os fluxos de comunicação em português.
+                        Use a câmera para capturar sinais em Libras ou envie uma imagem ou vídeo para análise.
                     </p>
                     <span class="step-tag">Entrada multimodal</span>
                 </article>
@@ -2297,7 +2286,7 @@ body.app-preview{
 
                 <article class="timeline-step reveal">
                     <div class="step-node">3</div>
-                    <h3>Inclusão</h3>
+                    <h3>Retorno</h3>
                     <p>
                         O resultado é entregue em um formato acessível e pode continuar no histórico
                         ou na rede comunitária, transformando tradução em participação.
@@ -2330,12 +2319,11 @@ body.app-preview{
 
                 <h2 class="section-title reveal">
                     Engenharia para transformar
-                    <span style="color:#67e8f9;">movimento em significado.</span>
+                    <span class="landing-highlight">movimento em significado.</span>
                 </h2>
 
                 <p class="section-copy reveal">
-                    A proposta técnica do LibrasHub combina processamento visual, inteligência artificial,
-                    APIs e uma arquitetura preparada para evoluir junto com a comunidade.
+                    A interface conecta a câmera e o envio de mídia a um serviço de reconhecimento. Contas, publicações e histórico são gerenciados pela aplicação web.
                 </p>
 
                 <div class="tech-list">
@@ -2343,23 +2331,23 @@ body.app-preview{
                         <i class="fa-solid fa-eye"></i>
                         <div>
                             <strong>Visão Computacional</strong>
-                            <span>Leitura de sinais capturados pela câmera para identificar gestos e padrões visuais.</span>
+                            <span>O navegador captura quadros da câmera e os envia para análise. O resultado depende do serviço de reconhecimento configurado.</span>
                         </div>
                     </div>
 
                     <div class="tech-item reveal">
                         <i class="fa-solid fa-brain"></i>
                         <div>
-                            <strong>Inteligência Artificial treinável</strong>
-                            <span>Modelo preparado para evoluir com novos exemplos, correções e validações do conjunto de sinais.</span>
+                            <strong>Serviço de reconhecimento</strong>
+                            <span>O projeto integra um serviço Python. Os modelos e as dependências precisam ser validados no ambiente da demonstração.</span>
                         </div>
                     </div>
 
                     <div class="tech-item reveal">
                         <i class="fa-solid fa-diagram-project"></i>
                         <div>
-                            <strong>APIs escaláveis</strong>
-                            <span>Separação entre interface, processamento e dados para permitir integrações futuras sem reconstruir o produto.</span>
+                            <strong>PHP e MySQL</strong>
+                            <span>A aplicação usa PHP e MySQL para contas, publicações, comunidades e histórico de tradução.</span>
                         </div>
                     </div>
 
@@ -2367,7 +2355,7 @@ body.app-preview{
                         <i class="fa-solid fa-shield-halved"></i>
                         <div>
                             <strong>Privacidade e segurança</strong>
-                            <span>Sessões autenticadas, validação de dados e arquitetura orientada à proteção das informações do usuário.</span>
+                            <span>As áreas privadas exigem sessão autenticada. O acesso às comunidades privadas depende da permissão do usuário.</span>
                         </div>
                     </div>
                 </div>
@@ -2417,257 +2405,11 @@ body.app-preview{
         </div>
     </section>
 
-    <!-- =========================================================
-         TELA 5 — RESULTADOS
-         ========================================================= -->
-    <section id="resultados" class="section-pad">
-        <div class="container-page">
-            <div class="section-kicker reveal">Resultados</div>
-
-            <h2 class="section-title reveal">
-                Métricas que transformam tecnologia
-                <span class="gradient-text">em confiança.</span>
-            </h2>
-
-            <p class="section-copy reveal">
-                Esta área foi estruturada para apresentar indicadores de validação do protótipo sem
-                transformar metas em resultados fictícios. Conecte aqui os dados reais dos seus testes finais.
-            </p>
-
-            <div class="metrics-note reveal">
-                <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                <span>
-                    Os valores abaixo que usam “meta” ou “planejado” são objetivos técnicos da interface.
-                    Substitua por métricas medidas quando os testes do modelo estiverem consolidados.
-                </span>
-            </div>
-
-            <div class="metrics-grid">
-                <article class="card metric-card reveal">
-                    <div>
-                        <div class="metric-number">&lt;<span>1s</span></div>
-                        <h3>Meta de resposta</h3>
-                        <p>Objetivo de experiência para interações de tradução em tempo real.</p>
-                    </div>
-                    <div class="mini-bars" aria-hidden="true">
-                        <span style="height:32%"></span>
-                        <span style="height:46%"></span>
-                        <span style="height:58%"></span>
-                        <span style="height:72%"></span>
-                        <span style="height:86%"></span>
-                    </div>
-                </article>
-
-                <article class="card metric-card reveal">
-                    <div>
-                        <div class="metric-number"><span data-counter="3">0</span></div>
-                        <h3>Formas de entrada</h3>
-                        <p>Câmera, arquivos e arquitetura preparada para áudio/texto.</p>
-                    </div>
-                    <div class="mini-bars" aria-hidden="true">
-                        <span style="height:48%"></span>
-                        <span style="height:76%"></span>
-                        <span style="height:100%"></span>
-                    </div>
-                </article>
-
-                <article class="card metric-card reveal">
-                    <div>
-                        <div class="metric-number"><span data-counter="2">0</span></div>
-                        <h3>Sentidos de tradução</h3>
-                        <p>LIBRAS e Português como visão de evolução do produto.</p>
-                    </div>
-                    <div class="mini-bars" aria-hidden="true">
-                        <span style="height:62%"></span>
-                        <span style="height:100%"></span>
-                    </div>
-                </article>
-
-                <article class="card metric-card reveal">
-                    <div>
-                        <div class="metric-number"><span data-counter="24">0</span>/7</div>
-                        <h3>Acesso planejado</h3>
-                        <p>Experiência web pensada para estar disponível quando a comunicação for necessária.</p>
-                    </div>
-                    <div class="mini-bars" aria-hidden="true">
-                        <span style="height:70%"></span>
-                        <span style="height:75%"></span>
-                        <span style="height:82%"></span>
-                        <span style="height:92%"></span>
-                        <span style="height:100%"></span>
-                    </div>
-                </article>
-            </div>
-        </div>
-    </section>
-
-    <!-- =========================================================
-         TELA 6 — IMPACTO
-         ========================================================= -->
-    <section id="impacto" class="section-pad">
-        <div class="container-page">
-            <div class="section-kicker reveal">Impacto</div>
-
-            <h2 class="section-title reveal">
-                Quando a tecnologia funciona,
-                <span class="gradient-text">a pessoa deixa de pedir permissão para participar.</span>
-            </h2>
-
-            <p class="section-copy reveal">
-                Os exemplos abaixo são cenários de impacto — não depoimentos atribuídos a pessoas reais.
-                Eles mostram onde a proposta do LibrasHub pode devolver autonomia.
-            </p>
-
-            <div class="impact-grid">
-                <article class="card impact-card main reveal">
-                    <div>
-                        <span class="scenario-tag">Cenário de impacto · Estudante</span>
-                        <div class="quote-mark">“</div>
-                        <blockquote>
-                            “Na sala de aula, eu não quero depender de alguém estar disponível para entender
-                            uma explicação simples. Quero acompanhar a conversa no meu ritmo.”
-                        </blockquote>
-                        <p>
-                            Um tradutor acessível pode reduzir atrasos de comunicação, apoiar estudos e
-                            permitir que o aluno participe de perguntas, apresentações e atividades com mais independência.
-                        </p>
-                    </div>
-
-                    <div class="persona">
-                        <div class="avatar">E</div>
-                        <div>
-                            <strong>Estudante</strong>
-                            <span>Educação e autonomia</span>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="card impact-card reveal">
-                    <span class="scenario-tag">Profissional</span>
-                    <blockquote>
-                        “Uma entrevista de emprego não deveria começar com a dúvida: ‘como vamos conversar?’”
-                    </blockquote>
-                    <p>
-                        Acessibilidade também é oportunidade, empregabilidade e independência financeira.
-                    </p>
-                    <div class="persona">
-                        <div class="avatar">P</div>
-                        <div>
-                            <strong>Profissional</strong>
-                            <span>Trabalho e carreira</span>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="card impact-card reveal">
-                    <span class="scenario-tag">Família</span>
-                    <blockquote>
-                        “Entender uma orientação médica na hora certa pode mudar completamente uma decisão.”
-                    </blockquote>
-                    <p>
-                        Saúde exige clareza. A tecnologia assistiva pode apoiar conversas em momentos de urgência e cuidado.
-                    </p>
-                    <div class="persona">
-                        <div class="avatar">F</div>
-                        <div>
-                            <strong>Família</strong>
-                            <span>Saúde e cuidado</span>
-                        </div>
-                    </div>
-                </article>
-
-                <article class="card impact-card reveal">
-                    <span class="scenario-tag">Empreendedor</span>
-                    <blockquote>
-                        “Quero atender clientes, negociar e resolver problemas sem transformar minha surdez em uma barreira comercial.”
-                    </blockquote>
-                    <p>
-                        Comunicação acessível amplia mercado, relacionamento e presença profissional.
-                    </p>
-                </article>
-
-                <article class="card impact-card reveal">
-                    <span class="scenario-tag">Comunidade</span>
-                    <blockquote>
-                        “A inclusão fica mais forte quando a tecnologia escuta quem realmente vai usá-la.”
-                    </blockquote>
-                    <p>
-                        A comunidade não é só público-alvo: ela deve participar da evolução do produto.
-                    </p>
-                </article>
-            </div>
-        </div>
-    </section>
 
     <!-- =========================================================
          TELA 7 — EQUIPE
          ========================================================= -->
-    <section id="equipe" class="section-pad">
-        <div class="container-page">
-            <div class="section-kicker reveal">Equipe</div>
 
-            <h2 class="section-title reveal">
-                Pessoas construindo tecnologia
-                <span class="gradient-text">com propósito.</span>
-            </h2>
-
-            <p class="section-copy reveal">
-                A equipe combina desenvolvimento, inteligência artificial, experiência do usuário e pesquisa
-                em acessibilidade. Substitua os nomes abaixo pelos integrantes oficiais do seu TCC/projeto.
-            </p>
-
-            <!--
-                IMPORTANTE:
-                Troque "Integrante 01/02/03/04", links e textos pelos membros reais.
-                O layout já está pronto para foto, LinkedIn e GitHub.
-            -->
-            <div class="team-grid">
-                <article class="card team-card reveal">
-                    <div class="team-photo" aria-hidden="true">01</div>
-                    <h3>Integrante 01</h3>
-                    <div class="team-role">Front-end & UI/UX</div>
-                    <p>Transforma requisitos de acessibilidade em interfaces simples, responsivas e humanas.</p>
-                    <div class="team-socials">
-                        <a href="#" aria-label="LinkedIn do Integrante 01"><i class="fa-brands fa-linkedin-in"></i></a>
-                        <a href="#" aria-label="GitHub do Integrante 01"><i class="fa-brands fa-github"></i></a>
-                    </div>
-                </article>
-
-                <article class="card team-card reveal">
-                    <div class="team-photo" aria-hidden="true">02</div>
-                    <h3>Integrante 02</h3>
-                    <div class="team-role">IA & Visão Computacional</div>
-                    <p>Trabalha na identificação de sinais, processamento e evolução do modelo de tradução.</p>
-                    <div class="team-socials">
-                        <a href="#" aria-label="LinkedIn do Integrante 02"><i class="fa-brands fa-linkedin-in"></i></a>
-                        <a href="#" aria-label="GitHub do Integrante 02"><i class="fa-brands fa-github"></i></a>
-                    </div>
-                </article>
-
-                <article class="card team-card reveal">
-                    <div class="team-photo" aria-hidden="true">03</div>
-                    <h3>Integrante 03</h3>
-                    <div class="team-role">Back-end & Dados</div>
-                    <p>Garante autenticação, histórico, integrações e a base técnica que conecta os módulos.</p>
-                    <div class="team-socials">
-                        <a href="#" aria-label="LinkedIn do Integrante 03"><i class="fa-brands fa-linkedin-in"></i></a>
-                        <a href="#" aria-label="GitHub do Integrante 03"><i class="fa-brands fa-github"></i></a>
-                    </div>
-                </article>
-
-                <article class="card team-card reveal">
-                    <div class="team-photo" aria-hidden="true">04</div>
-                    <h3>Integrante 04</h3>
-                    <div class="team-role">Pesquisa & Acessibilidade</div>
-                    <p>Ajuda a manter decisões do produto alinhadas à inclusão, testes e necessidades reais.</p>
-                    <div class="team-socials">
-                        <a href="#" aria-label="LinkedIn do Integrante 04"><i class="fa-brands fa-linkedin-in"></i></a>
-                        <a href="#" aria-label="GitHub do Integrante 04"><i class="fa-brands fa-github"></i></a>
-                    </div>
-                </article>
-            </div>
-        </div>
-    </section>
 
     <!-- =========================================================
          TELA 8 — APOIE O PROJETO
@@ -2678,7 +2420,7 @@ body.app-preview{
 
             <h2 class="section-title reveal">
                 Uma inovação social só escala quando
-                <span style="color:#67e8f9;">mais pessoas decidem carregá-la junto.</span>
+                <span class="landing-highlight">mais pessoas decidem carregá-la junto.</span>
             </h2>
 
             <p class="section-copy reveal">
@@ -2708,39 +2450,9 @@ body.app-preview{
                         <span><i class="fa-solid fa-check"></i> Associação da marca a uma iniciativa de impacto social.</span>
                     </div>
 
-                    <form class="sponsor-form" id="sponsorForm">
-                        <div>
-                            <label for="empresa">Empresa</label>
-                            <input id="empresa" name="empresa" type="text" placeholder="Nome da empresa" required>
-                        </div>
-
-                        <div>
-                            <label for="contatoNome">Responsável</label>
-                            <input id="contatoNome" name="nome" type="text" placeholder="Seu nome" required>
-                        </div>
-
-                        <div class="full">
-                            <label for="contatoEmail">E-mail corporativo</label>
-                            <input id="contatoEmail" name="email" type="email" placeholder="nome@empresa.com" required>
-                        </div>
-
-                        <div class="full">
-                            <label for="mensagemParceria">Como sua organização deseja apoiar?</label>
-                            <textarea id="mensagemParceria" name="mensagem" placeholder="Conte brevemente sobre a oportunidade de parceria."></textarea>
-                        </div>
-
-                        <div class="full">
-                            <button class="btn-light support-cta" type="submit">
-                                <i class="fa-solid fa-handshake"></i>
-                                Quero conversar sobre parceria
-                            </button>
-                        </div>
-                    </form>
-
-                    <div class="support-small">
-                        O formulário encaminha o interesse para a Central de Ajuda do próprio LibrasHub,
-                        preservando os caminhos atuais do projeto.
-                    </div>
+                    <a class="btn-light support-cta" href="templates/ajuda.php?assunto=parceria#contato">
+                        <i class="fa-solid fa-handshake" aria-hidden="true"></i> Quero conversar sobre parceria
+                    </a>
                 </article>
 
                 <!-- 2. Apoio coletivo -->
@@ -2757,63 +2469,17 @@ body.app-preview{
                     </p>
 
                     <div class="support-list">
-                        <span><i class="fa-solid fa-bolt"></i> Apoio individual por Pix ou cartão.</span>
+                        <span><i class="fa-solid fa-bolt"></i> Orientações sobre formas de apoio.</span>
                         <span><i class="fa-solid fa-chart-line"></i> Recursos destinados ao desenvolvimento.</span>
                         <span><i class="fa-solid fa-people-group"></i> Fortalecimento de um produto com impacto social.</span>
                     </div>
-
-                    <!--
-                        Quando você tiver um link real de Pix/checkout:
-                        troque o href abaixo pelo link do gateway (Mercado Pago, Stripe etc.).
-                    -->
                     <a
                         class="btn-light support-cta"
-                        href="templates/ajuda.php?assunto=apoio-coletivo"
+                        href="templates/ajuda.php?assunto=apoio-coletivo#contato"
                     >
                         <i class="fa-solid fa-hand-holding-heart"></i>
                         Quero apoiar o LibrasHub
                     </a>
-
-                    <div class="support-small">
-                        Conecte este botão ao seu checkout/Pix quando a forma de arrecadação oficial estiver definida.
-                    </div>
-                </article>
-
-                <!-- 3. PDF comercial -->
-                <article class="support-card reveal">
-                    <div class="support-icon">
-                        <i class="fa-solid fa-file-pdf"></i>
-                    </div>
-
-                    <h3>Edital / Apresentação Comercial</h3>
-
-                    <p>
-                        Tenha uma visão objetiva do problema, solução, tecnologia, impacto, roadmap
-                        e possibilidades de parceria com o projeto.
-                    </p>
-
-                    <div class="support-list">
-                        <span><i class="fa-solid fa-file-lines"></i> Material para patrocinadores e editais.</span>
-                        <span><i class="fa-solid fa-briefcase"></i> Pronto para reuniões institucionais.</span>
-                        <span><i class="fa-solid fa-download"></i> Download direto em PDF.</span>
-                    </div>
-
-                    <!--
-                        Coloque o PDF final neste caminho:
-                        /static/docs/apresentacao-comercial-librashub.pdf
-                    -->
-                    <a
-                        class="btn-light support-cta"
-                        href="static/docs/apresentacao-comercial-librashub.pdf"
-                        download
-                    >
-                        <i class="fa-solid fa-download"></i>
-                        Baixar apresentação em PDF
-                    </a>
-
-                    <div class="support-small">
-                        Se o arquivo ainda não existir, crie a pasta <strong>static/docs</strong> e coloque o PDF com esse nome.
-                    </div>
                 </article>
             </div>
 
@@ -2823,10 +2489,7 @@ body.app-preview{
                     Se sua empresa, instituição ou comunidade acredita nisso, existe espaço para construir junto.
                 </strong>
 
-                <a class="btn-light" href="templates/ajuda.php?assunto=parceria">
-                    Falar com o projeto
-                    <i class="fa-solid fa-arrow-right"></i>
-                </a>
+
             </div>
         </div>
     </section>
@@ -2865,23 +2528,22 @@ body.app-preview{
                 <h4>Plataforma</h4>
                 <a href="templates/leitor.php">Tradução ao vivo</a>
                 <a href="templates/upload.php">Upload</a>
-                <a href="templates/login.php">Entrar</a>
+                <a href="templates/Login.php">Entrar</a>
                 <a href="templates/cadastro.php">Criar conta</a>
             </div>
 
             <div class="footer-col">
                 <h4>Institucional</h4>
                 <a href="#tecnologia">Tecnologia</a>
-                <a href="#impacto">Impacto</a>
-                <a href="#equipe">Equipe</a>
-                <a href="#apoie">Apoie o projeto</a>
+
+
             </div>
 
             <div class="footer-col">
                 <h4>Suporte</h4>
                 <a href="templates/ajuda.php">Central de Ajuda</a>
                 <a href="templates/ajuda.php?assunto=parceria">Parcerias</a>
-                <a href="static/docs/apresentacao-comercial-librashub.pdf" download>Apresentação PDF</a>
+
             </div>
         </div>
 
@@ -3558,67 +3220,6 @@ body.app-preview{
     );
 
     /* =========================================================
-       FORMULÁRIO DE PATROCÍNIO
-       Conecta ao caminho já existente: templates/ajuda.php
-       ========================================================= */
-
-    document.getElementById(
-        'sponsorForm'
-    )?.addEventListener(
-        'submit',
-        function (event) {
-
-            event.preventDefault();
-
-            const formData =
-                new FormData(
-                    this
-                );
-
-            const params =
-                new URLSearchParams();
-
-            params.set(
-                'assunto',
-                'parceria'
-            );
-
-            [
-                'empresa',
-                'nome',
-                'email',
-                'mensagem'
-            ].forEach(
-                key => {
-
-                    const value =
-                        String(
-                            formData.get(
-                                key
-                            )
-                            ??
-                            ''
-                        ).trim();
-
-                    if (
-                        value
-                    ) {
-                        params.set(
-                            key,
-                            value
-                        );
-                    }
-                }
-            );
-
-            window.location.href =
-                'templates/ajuda.php?'
-                +
-                params.toString();
-        }
-    );
-
-    /* =========================================================
        ESC PARA FECHAR ELEMENTOS
        ========================================================= */
 
@@ -3658,6 +3259,7 @@ body.app-preview{
     );
 </script>
 
-<script src="static/js/acessibility.js?v=69" defer></script>
+<script src="static/js/acessibility.js?v=82" defer></script>
+<?php define('LIBRASHUB_LANDING', true); require __DIR__ . '/templates/partials/hand-talk.php'; ?>
 </body>
 </html>

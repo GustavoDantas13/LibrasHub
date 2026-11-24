@@ -1,4 +1,8 @@
 <?php
+require_once __DIR__ . '/../configs/translator_admin.php';
+require_once __DIR__ . '/../configs/config.php';
+$operationOwner = translatorAdmin($pdo, 'POST');
+
 
 header("Content-Type: application/json; charset=utf-8");
 
@@ -14,21 +18,12 @@ function responder(
     array $dados,
     int $codigo = 200
 ): void {
-
-    http_response_code($codigo);
-
-    echo json_encode(
-        $dados,
-        JSON_UNESCAPED_UNICODE |
-        JSON_UNESCAPED_SLASHES
-    );
-
-    exit;
+    apiReply($codigo, $dados);
 }
 
 
 if (
-    !isset($_POST["dataset"]) ||
+    !is_string($_POST["dataset"] ?? null) ||
     trim($_POST["dataset"]) === ""
 ) {
 
@@ -53,13 +48,19 @@ $dataset = trim(
 );
 
 
+
+if (mb_strlen($dataset) > 255 || preg_match('~[/\\\x00-\x1F]~', $dataset)
+    || in_array($dataset, ['.', '..'], true)) {
+    apiReply(422, ['message' => 'Nome de dataset inválido.']);
+}
+translatorDataset($pdo, $operationOwner, $dataset);
 $curl = curl_init();
 
 
 curl_setopt_array($curl, [
 
     CURLOPT_URL =>
-        "http://127.0.0.1:5000/finalizar_dataset",
+        pythonTranslatorUrl("/finalizar_dataset"),
 
     CURLOPT_POST => true,
 
@@ -143,7 +144,5 @@ if (
 }
 
 
-responder(
-    $json,
-    200
-);
+if (($json["success"] ?? true) !== false) translatorDatasetRelease($pdo, $operationOwner);
+responder($json, 200);

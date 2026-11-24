@@ -1,12 +1,16 @@
 <?php
+require_once __DIR__ . '/../configs/translator_admin.php';
+require_once __DIR__ . '/../configs/config.php';
+$operationOwner = translatorAdmin($pdo, 'POST');
+
 
 header(
     "Content-Type: application/json; charset=utf-8"
 );
 
-session_start();
 
-require_once "../configs/config.php";
+
+
 
 ini_set(
     "display_errors",
@@ -31,18 +35,7 @@ function responder(
     array $dados,
     int $codigo = 200
 ): void {
-
-    http_response_code(
-        $codigo
-    );
-
-    echo json_encode(
-        $dados,
-        JSON_UNESCAPED_UNICODE |
-        JSON_UNESCAPED_SLASHES
-    );
-
-    exit;
+    apiReply($codigo, $dados);
 }
 
 
@@ -215,75 +208,11 @@ foreach (
 }
 
 
-$arquivosDataset =
-    glob(
-        $pastaDataset
-        .
-        DIRECTORY_SEPARATOR
-        .
-        "*.npy"
-    );
-
-
-if (
-    is_array(
-        $arquivosDataset
-    )
-) {
-
-    foreach (
-        $arquivosDataset
-        as $arquivoDataset
-    ) {
-
-        $nome =
-            mb_strtolower(
-                basename(
-                    $arquivoDataset
-                )
-            );
-
-
-        if (
-            !isset(
-                $permitidos[
-                    $nome
-                ]
-            )
-        ) {
-
-            if (
-                !unlink(
-                    $arquivoDataset
-                )
-            ) {
-
-                responder([
-                    "success" => false,
-                    "error" => (
-                        "Não foi possível remover o dataset órfão "
-                        .
-                        basename(
-                            $arquivoDataset
-                        )
-                        .
-                        "."
-                    )
-                ], 500);
-            }
-        }
-    }
-}
-
-
-$arquivosRestantes =
-    glob(
-        $pastaDataset
-        .
-        DIRECTORY_SEPARATOR
-        .
-        "*.npy"
-    );
+// Conferir os arquivos sem apagar datasets de outras operações.
+$arquivosRestantes = array_values(array_filter(
+    glob($pastaDataset . DIRECTORY_SEPARATOR . "*.npy") ?: [],
+    static fn(string $path): bool => isset($permitidos[mb_strtolower(basename($path))])
+));
 
 
 if (
@@ -377,7 +306,7 @@ curl_setopt_array(
     [
 
         CURLOPT_URL =>
-            "http://127.0.0.1:5000/treinar_modelo",
+            pythonTranslatorUrl("/treinar_modelo"),
 
         CURLOPT_POST =>
             true,
@@ -480,11 +409,14 @@ if (
 }
 
 
+if ($codigoHttp >= 200 && $codigoHttp < 300 && $json["success"] === true
+    && isset($json["job_id"]) && is_scalar($json["job_id"])) {
+    $_SESSION['translator_training_job'] = (string) $json["job_id"];
+}
+
 responder(
     $json,
     $codigoHttp > 0
         ? $codigoHttp
         : 202
 );
-?>
-

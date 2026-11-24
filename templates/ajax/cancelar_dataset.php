@@ -1,30 +1,23 @@
 <?php
+require_once __DIR__ . '/../configs/translator_admin.php';
+require_once __DIR__ . '/../configs/config.php';
+$operationOwner = translatorAdmin($pdo, 'POST');
+
 
 header(
     "Content-Type: application/json; charset=utf-8"
 );
 
-session_start();
 
-require_once "../configs/config.php";
+
+
 
 
 function responder(
     array $dados,
     int $codigo = 200
 ): void {
-
-    http_response_code(
-        $codigo
-    );
-
-    echo json_encode(
-        $dados,
-        JSON_UNESCAPED_UNICODE |
-        JSON_UNESCAPED_SLASHES
-    );
-
-    exit;
+    apiReply($codigo, $dados);
 }
 
 
@@ -108,8 +101,8 @@ if (
 }
 
 
-$curl =
-    curl_init();
+translatorDataset($pdo, $operationOwner, null);
+$curl = curl_init();
 
 
 curl_setopt_array(
@@ -117,7 +110,7 @@ curl_setopt_array(
     [
 
         CURLOPT_URL =>
-            "http://127.0.0.1:5000/cancelar_dataset",
+            pythonTranslatorUrl("/cancelar_dataset"),
 
         CURLOPT_POST =>
             true,
@@ -202,6 +195,9 @@ if (
 }
 
 
+if ($codigoHttp >= 200 && $codigoHttp < 300 && ($dados["success"] ?? true) !== false) {
+    translatorDatasetRelease($pdo, $operationOwner);
+}
 responder(
     $dados,
     $codigoHttp > 0

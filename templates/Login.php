@@ -200,12 +200,13 @@ if (
 
     <link
         rel="stylesheet"
-        href="../static/css/style.css"
+        href="../static/css/style.css?v=80"
     >
-    <link rel="stylesheet" href="../static/css/app-shell.css">
+    <link rel="stylesheet" href="../static/css/app-shell.css?v=80">
     <link rel="stylesheet" href="../static/css/auth.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 
+<link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
 
 
@@ -217,7 +218,7 @@ if (
 
     <div class="auth-box">
 
-        <a class="auth-brand" href="../index.php"><img src="../static/images/librashub-logo.png" alt=""><span>LibrasHub</span></a>
+        <a class="auth-brand" href="../index.php"><img src="../static/images/librashub-logo.png" alt=""><span class="librashub-wordmark"><span>Libras</span><span>Hub</span></span></a>
 
 
         <div class="auth-icon">
@@ -385,8 +386,9 @@ if (
 
 
 <script src="../static/js/password-toggle.js?v=1" defer></script>
-<script src="../static/js/acessibility.js?v=67" defer></script>
+<script src="../static/js/acessibility.js?v=82" defer></script>
 <script src="../static/js/i18n.js" defer></script>
+<?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>
 
 </html>

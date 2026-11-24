@@ -21,7 +21,6 @@
   let state = load();
   let speaking = false;
   let activeUtterance = null;
-  let speechWatchdog = null;
   let lastFocusedBeforePanel = null;
   let inertedBackgroundElements = [];
   let fallbackInertRecords = [];
@@ -37,7 +36,7 @@
     if (!source) return;
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = new URL("../css/accessibility.css?v=63", source).href;
+    link.href = new URL("../css/accessibility.css?v=80", source).href;
     link.dataset.librashubAccessibility = "true";
     document.head.appendChild(link);
   }
@@ -129,8 +128,20 @@
   }
   function mount() {
     if (document.getElementById("a11yPanel")) return;
+    const root = document.documentElement;
     const main = document.querySelector("main,.content,[role=main]");
     if (main && !main.id) main.id = "conteudo-principal";
+
+    // Machado et al. (2009), 100% severity. Matrices operate on linear RGB.
+    const matrices = {
+      protanopia: "0.152286 1.052583 -0.204868 0 0 0.114503 0.786281 0.099216 0 0 -0.003882 -0.048116 1.051998 0 0 0 0 0 1 0",
+      deuteranopia: "0.367322 0.860646 -0.227968 0 0 0.280085 0.672501 0.047413 0 0 -0.011820 0.042940 0.968881 0 0 0 0 0 1 0",
+      tritanopia: "1.255528 -0.076749 -0.178779 0 0 -0.078411 0.930809 0.147602 0 0 0.004733 0.691367 0.303900 0 0 0 0 0 1 0"
+    };
+    const filters = Object.entries(matrices).map(([name, values]) =>
+      `<filter id="lh-${name}" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="${values}"/></filter>`
+    ).join("");
+    document.body.insertAdjacentHTML("afterbegin", `<svg class="a11y-filter-defs" aria-hidden="true" focusable="false" width="0" height="0"><defs>${filters}</defs></svg>`);
 
     const isLanding = document.body.classList.contains("app-preview");
     const settingsHost = document.querySelector("[data-a11y-settings]");
@@ -143,13 +154,15 @@
       ? `<section class="a11y-landing" aria-labelledby="a11yBlindTitle"><h2 id="a11yBlindTitle">Navegação para pessoas cegas</h2><p>A página possui estrutura para leitores de tela, foco visível, leitura em voz alta e atalhos de teclado.</p><div class="a11y-landing-actions"><button type="button" class="a11y-action" data-a11y="focusMain">${icon("arrow-down")}<span>Ir ao conteúdo</span></button><button type="button" class="a11y-action" data-a11y="shortcuts" aria-expanded="false" aria-controls="a11yShortcuts">${icon("keyboard")}<span>Ver atalhos</span></button></div><div id="a11yShortcuts" class="a11y-shortcuts" hidden><dl><div><dt><kbd>Alt</kbd> + <kbd>A</kbd></dt><dd>Acessibilidade</dd></div><div><dt><kbd>Alt</kbd> + <kbd>C</kbd></dt><dd>Conteúdo principal</dd></div><div><dt><kbd>Alt</kbd> + <kbd>M</kbd></dt><dd>Menu principal</dd></div><div><dt><kbd>Alt</kbd> + <kbd>V</kbd></dt><dd>Ouvir ou parar leitura</dd></div><div><dt><kbd>Alt</kbd> + <kbd>S</kbd></dt><dd>Suporte</dd></div><div><dt><kbd>Alt</kbd> + <kbd>E</kbd></dt><dd>Entrar</dd></div><div><dt><kbd>Esc</kbd></dt><dd>Fechar painéis</dd></div></dl></div></section>`
       : "";
     let toggle = document.getElementById("a11yToggle");
-    const toggleMarkup = hasFloatingControls && !toggle ? `<button id="a11yToggle" class="a11y-toggle" type="button" aria-label="Opções de Acessibilidade" aria-expanded="false" aria-controls="a11yPanel" aria-haspopup="dialog" title="Opções de Acessibilidade"><i class="fa-solid fa-universal-access a11y-toggle__icon" aria-hidden="true"></i></button>` : "";
+    const toggleMarkup = hasFloatingControls && !toggle ? `<button id="a11yToggle" class="a11y-toggle" type="button" aria-label="Opções de Acessibilidade" aria-expanded="false" aria-controls="a11yPanel" aria-haspopup="dialog" title="Opções de Acessibilidade"><svg class="a11y-toggle__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M12 0a12 12 0 1 1 0 24 12 12 0 0 1 0-24Zm0 4a1.65 1.65 0 1 0 0 3.3A1.65 1.65 0 0 0 12 4ZM6 8.2a1 1 0 0 0-.5 1.94l4 1v2.2l-1.7 5a1 1 0 1 0 1.9.64L12 14.6l2.3 4.38a1 1 0 0 0 1.9-.64l-1.7-5v-2.2l4-1a1 1 0 0 0-.5-1.94l-4.7 1.03h-2.6L6 8.2Z"/></svg></button>` : "";
     const backdropMarkup = hasFloatingControls ? `<div id="a11yBackdrop" class="a11y-backdrop" hidden aria-hidden="true"></div>` : "";
-    document.body.insertAdjacentHTML("afterbegin", `${skipMarkup}${toggleMarkup}${backdropMarkup}<aside id="a11yPanel" class="a11y-panel" role="dialog" aria-modal="${hasFloatingControls ? "true" : "false"}" aria-labelledby="a11yPanelTitle" aria-describedby="a11yPanelDescription" aria-hidden="true"><header><div><strong id="a11yPanelTitle">Acessibilidade</strong><small id="a11yPanelDescription">Personalize sua experiência</small></div><button type="button" data-a11y="close" aria-label="Fechar">${icon("xmark")}</button></header><div class="a11y-font" role="group" aria-label="Tamanho do texto"><button data-a11y="fontDown" aria-label="Diminuir fonte">A−</button><output id="a11yFont">100%</output><button data-a11y="fontUp" aria-label="Aumentar fonte">A+</button></div><div class="a11y-grid">${action("circle-half-stroke", "Tema", "theme", false)}${action("circle", "Contraste", "contrast")}${action("volume-high", "Ler página", "speak")}${action("arrow-pointer", "Ler seleção", "select")}${action("book-open-reader", "Leitura fácil", "readable")}${action("underline", "Destacar links", "underline")}${action("person-walking-arrow-loop-left", "Menos animação", "motion")}${action("arrow-pointer", "Cursor ampliado", "cursor")}</div><div class="a11y-color-filter"><label class="a11y-select">Filtro para daltonismo<select data-a11y="filter" aria-describedby="a11yFilterDescription"><option value="none">Sem filtro</option><option value="protanopia">Baixa percepção do vermelho</option><option value="deuteranopia">Baixa percepção do verde</option><option value="tritanopia">Baixa percepção de azul/amarelo</option><option value="vivid">Cores reforçadas</option><option value="grayscale">Visão monocromática</option></select></label><div class="a11y-filter-preview" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p id="a11yFilterDescription" class="a11y-filter-description"></p></div>${landingExtras}<button class="a11y-reset" type="button" data-a11y="reset">${icon("rotate-left")} Restaurar preferências</button><p class="a11y-hint">Atalho: Alt + A</p></aside><div class="a11y-toast" role="status" aria-live="polite" aria-atomic="true"></div><div id="a11yLive" class="a11y-sr-only" role="status" aria-live="polite" aria-atomic="true"></div><div id="a11yCursor" class="a11y-cursor-indicator" aria-hidden="true">${icon("arrow-pointer")}</div>`);
+    document.body.insertAdjacentHTML("afterbegin", `${skipMarkup}${toggleMarkup}${backdropMarkup}<aside id="a11yPanel" class="a11y-panel" role="dialog" aria-modal="${hasFloatingControls ? "true" : "false"}" aria-labelledby="a11yPanelTitle" aria-describedby="a11yPanelDescription" aria-hidden="true"><header><div><strong id="a11yPanelTitle">Acessibilidade</strong><small id="a11yPanelDescription">Personalize sua experiência</small></div><button type="button" data-a11y="close" aria-label="Fechar">${icon("xmark")}</button></header><div class="a11y-font" role="group" aria-label="Tamanho do texto"><button data-a11y="fontDown" aria-label="Diminuir fonte">A−</button><output id="a11yFont">100%</output><button data-a11y="fontUp" aria-label="Aumentar fonte">A+</button></div><div class="a11y-grid">${action("circle-half-stroke", "Tema", "theme", false)}${action("circle", "Contraste", "contrast")}${action("volume-high", "Ler página", "speak")}${action("arrow-pointer", "Ler seleção", "select")}${action("book-open-reader", "Leitura fácil", "readable")}${action("underline", "Destacar links", "underline")}${action("person-walking-arrow-loop-left", "Menos animação", "motion")}${action("arrow-pointer", "Cursor ampliado", "cursor")}</div><div class="a11y-color-filter"><label class="a11y-select">Simulação de daltonismo<select data-a11y="filter" aria-describedby="a11yFilterDescription"><option value="none">Sem filtro</option><option value="protanopia">Protanopia</option><option value="deuteranopia">Deuteranopia</option><option value="tritanopia">Tritanopia</option><option value="vivid">Cores reforçadas</option><option value="grayscale">Visão monocromática</option></select></label><div class="a11y-filter-preview" aria-hidden="true"><span></span><span></span><span></span><span></span></div><p id="a11yFilterDescription" class="a11y-filter-description"></p></div>${landingExtras}<button class="a11y-reset" type="button" data-a11y="reset">${icon("rotate-left")} Restaurar preferências</button><p class="a11y-hint">Atalho: Alt + A</p></aside><div class="a11y-toast" role="status" aria-live="polite" aria-atomic="true"></div><div id="a11yLive" class="a11y-sr-only" role="status" aria-live="polite" aria-atomic="true"></div><div id="a11yCursor" class="a11y-cursor-indicator" aria-hidden="true">${icon("arrow-pointer")}</div>`);
     toggle = document.getElementById("a11yToggle");
     if (settingsHost) {
       const controls = document.getElementById("a11yPanel");
       settingsHost.appendChild(controls);
+      controls.setAttribute("role", "region");
+      controls.removeAttribute("aria-modal");
       controls.setAttribute("aria-hidden", "false");
     }
     toggle?.setAttribute("aria-keyshortcuts", "Alt+A");
@@ -158,12 +171,22 @@
     document.addEventListener("click", click);
     document.querySelector('[data-a11y="filter"]').addEventListener("change", event => { state.filter = event.target.value; apply(); note(event.target.options[event.target.selectedIndex].text + " ativado"); });
     document.addEventListener("keydown", keyboard);
-    document.addEventListener("mouseup", event => { if (!document.documentElement.classList.contains("a11y-select-mode") || speaking || event.target.closest(".a11y-panel,.a11y-toggle")) return; const text = String(getSelection()).trim(); if (text) speak(text, true); });
+    let selectionTimer;
+    const readSelection = () => {
+      if (!root.classList.contains("a11y-select-mode") || activeUtterance) return;
+      const text = selectedPageText();
+      if (text) speak(text, true);
+    };
+    document.addEventListener("pointerup", event => {
+      if (!event.target.closest?.(".a11y-panel,.a11y-toggle")) readSelection();
+    });
+    document.addEventListener("selectionchange", () => {
+      clearTimeout(selectionTimer);
+      if (root.classList.contains("a11y-select-mode")) selectionTimer = setTimeout(readSelection, 450);
+    });
     document.addEventListener("pointermove", event => { const cursor = document.getElementById("a11yCursor"); if (cursor) cursor.style.transform = `translate3d(${event.clientX}px,${event.clientY}px,0)`; }, { passive: true });
-    if (isLanding) {
+    if (hasFloatingControls) {
       document.addEventListener("pointerdown", handleOutsidePointerDown, true);
-    } else {
-      loadVLibras();
     }
     apply();
     document.dispatchEvent(new CustomEvent("librashub:a11yready", { detail: { state: { ...state } } }));
@@ -185,8 +208,22 @@
       const label = settingLabels[actionName] || "Opção de acessibilidade";
       note(`${label} ${state[actionName] ? "ativado" : "desativado"}`);
     }
-    else if (actionName === "speak") { speaking ? stopSpeech() : speak((document.querySelector("main") || document.body).innerText); }
-    else if (actionName === "select") { const enabled = !document.documentElement.classList.contains("a11y-select-mode"); if (!enabled && speaking) stopSpeech(); document.documentElement.classList.toggle("a11y-select-mode", enabled); update(); note(enabled ? "Selecione um texto para ouvir" : "Leitura por seleção desativada"); }
+    else if (actionName === "speak") { activeUtterance ? stopSpeech() : speak((document.querySelector("main,[role=main],.content") || document.body).innerText); }
+    else if (actionName === "select") {
+      if (!speechAvailable()) { note("Leitura em voz alta indisponível neste navegador"); return; }
+      const root = document.documentElement;
+      if (root.classList.contains("a11y-select-mode")) {
+        stopSpeech(false);
+        note("Leitura por seleção desativada");
+        return;
+      }
+      const text = selectedPageText();
+      if (text) { speak(text, true); return; }
+      root.classList.add("a11y-select-mode");
+      if (document.getElementById("a11yBackdrop")) close({restoreFocus: true});
+      update();
+      note("Selecione um trecho do conteúdo para ouvir");
+    }
     else if (actionName === "focusMain") { closePanelThen(() => focusTarget(document.querySelector("main"))); }
     else if (actionName === "shortcuts") { toggleShortcuts(button); }
     else if (actionName === "reset") { state = { ...defaults }; stopSpeech(false); apply(); note("Preferências restauradas"); }
@@ -194,7 +231,7 @@
   function keyboard(event) {
     if (event.key === "Escape") {
       const item = document.getElementById("a11yPanel");
-      if (item && item.getAttribute("aria-hidden") === "false") {
+      if (item && document.getElementById("a11yBackdrop") && item.getAttribute("aria-hidden") === "false") {
         event.preventDefault();
         close({ restoreFocus: true });
       }
@@ -205,12 +242,12 @@
 
     if (!event.altKey || event.ctrlKey || event.metaKey) return;
     const key = event.key.toLowerCase();
-    if (key === "a") { event.preventDefault(); panel(); return; }
+    if (key === "a" && document.getElementById("a11yToggle")) { event.preventDefault(); panel(); return; }
+    if (key === "v") { event.preventDefault(); activeUtterance ? stopSpeech() : speak((document.querySelector("main,[role=main],.content") || document.body).innerText); return; }
     if (!document.body.classList.contains("app-preview")) return;
     const shortcuts = {
       c: () => closePanelThen(() => focusTarget(document.querySelector("main"))),
       m: () => closePanelThen(focusNavigation),
-      v: () => speaking ? stopSpeech() : speak((document.querySelector("main") || document.body).innerText),
       s: () => closePanelThen(() => focusTarget(document.getElementById("suporte"))),
       e: () => { window.location.href = "templates/Login.php"; }
     };
@@ -300,15 +337,10 @@
     return false;
   }
   function getLandingModalBackgroundTargets() {
-    // O footer também usa id="suporte"; Set evita restaurar aria-hidden/tabindex duas vezes
-    // no fallback para navegadores sem suporte nativo a inert.
-    return [...new Set([
-      document.getElementById("navbar"),
-      document.getElementById("mobileNav"),
-      document.getElementById("conteudo"),
-      document.getElementById("suporte"),
-      document.querySelector("body.app-preview > footer")
-    ].filter(element => element instanceof HTMLElement))];
+    return [...document.body.children].filter(element =>
+      element instanceof HTMLElement &&
+      !element.matches("script,style,link,.a11y-panel,.a11y-toggle,.a11y-backdrop,.a11y-toast,.a11y-cursor-indicator,#a11yLive")
+    );
   }
 
   function setFallbackInert(targets, disabled) {
@@ -370,7 +402,7 @@
   }
 
   function setLandingScrollLocked(locked) {
-    if (!document.body.classList.contains("app-preview")) return;
+    if (!document.getElementById("a11yBackdrop")) return;
 
     const root = document.documentElement;
     const body = document.body;
@@ -435,7 +467,7 @@
   }
 
   function setLandingBackgroundInert(disabled) {
-    if (!document.body.classList.contains("app-preview")) return;
+    if (!document.getElementById("a11yBackdrop")) return;
 
     const targets = getLandingModalBackgroundTargets();
     const supportsNativeInert = "inert" in HTMLElement.prototype;
@@ -469,7 +501,7 @@
   function handleOutsidePointerDown(event) {
     const item = document.getElementById("a11yPanel");
     const toggle = document.getElementById("a11yToggle");
-    if (!document.body.classList.contains("app-preview") || !item) return;
+    if (!document.getElementById("a11yBackdrop") || !item) return;
     if (item.getAttribute("aria-hidden") === "true") return;
     if (item.contains(event.target) || toggle?.contains(event.target)) return;
 
@@ -544,134 +576,63 @@
     const isClosed = item.getAttribute("aria-hidden") === "true";
     isClosed ? openPanel() : close({ restoreFocus: true });
   }
-  function stopSpeech(showNote = true) { activeUtterance = null; clearInterval(speechWatchdog); speechWatchdog = null; if ("speechSynthesis" in window) speechSynthesis.cancel(); speaking = false; document.documentElement.classList.remove("a11y-select-mode"); update(); if (showNote) note("Leitura interrompida"); }
-  function speak(text, selectionMode = false) { if (!("speechSynthesis" in window)) { note("Leitura em voz alta indisponível"); return; } const content = String(text || "").trim(); if (!content) { note("Nenhum texto disponível para leitura"); return; } activeUtterance = null; clearInterval(speechWatchdog); speechSynthesis.cancel(); const utterance = new SpeechSynthesisUtterance(content.slice(0, 12000)); activeUtterance = utterance; utterance.lang = "pt-BR"; utterance.rate = .95; const finish = event => { if (activeUtterance !== utterance) return; activeUtterance = null; clearInterval(speechWatchdog); speechWatchdog = null; speaking = false; if (selectionMode) document.documentElement.classList.remove("a11y-select-mode"); update(); note(event.type === "end" ? "Leitura concluída" : "Leitura encerrada"); }; utterance.onstart = () => { if (activeUtterance !== utterance) return; speaking = true; update(); note("Leitura iniciada"); speechWatchdog = setInterval(() => { if (activeUtterance === utterance && !speechSynthesis.speaking && !speechSynthesis.pending) finish({type:"end"}); }, 500); }; utterance.onend = finish; utterance.onerror = finish; speechSynthesis.speak(utterance); }
+  function selectedPageText() {
+    const selection = window.getSelection();
+    if (!selection || selection.isCollapsed || !selection.rangeCount) return "";
+    const node = selection.getRangeAt(0).commonAncestorContainer;
+    const element = node.nodeType === 1 ? node : node.parentElement;
+    return element?.closest(".a11y-panel,.a11y-toggle") ? "" : selection.toString().trim();
+  }
+  function speechAvailable() {
+    return Boolean(window.speechSynthesis) && typeof window.SpeechSynthesisUtterance === "function";
+  }
+  function stopSpeech(showNote = true) { activeUtterance = null; if ("speechSynthesis" in window) speechSynthesis.cancel(); speaking = false; document.documentElement.classList.remove("a11y-select-mode"); update(); if (showNote) note("Leitura interrompida"); }
+  function speak(text, selectionMode = false) {
+    if (!speechAvailable()) {
+      note("Leitura em voz alta indisponível neste navegador");
+      return;
+    }
+    const content = String(text || "").replace(/\s+/g, " ").trim();
+    if (!content) { note("Nenhum texto disponível para leitura"); return; }
+
+    stopSpeech(false);
+    if (selectionMode) document.documentElement.classList.add("a11y-select-mode");
+    const chunks = content.match(/.{1,200}(?:\s|$)|\S{1,200}/g) || [];
+    const synth = window.speechSynthesis;
+    if (synth.paused) synth.resume();
+    const voice = synth.getVoices().find(item => /^pt[-_]BR$/i.test(item.lang))
+      || synth.getVoices().find(item => /^pt/i.test(item.lang));
+
+    const next = (index) => {
+      const utterance = new SpeechSynthesisUtterance(chunks[index].trim());
+      activeUtterance = utterance;
+      utterance.lang = "pt-BR";
+      utterance.rate = .95;
+      if (voice) utterance.voice = voice;
+      utterance.onstart = () => {
+        if (activeUtterance !== utterance) return;
+        speaking = true;
+        update();
+        if (index === 0) note("Leitura iniciada");
+      };
+      utterance.onend = () => {
+        if (activeUtterance !== utterance) return;
+        if (index + 1 < chunks.length) { next(index + 1); return; }
+        stopSpeech(false);
+        note("Leitura concluída");
+      };
+      utterance.onerror = () => {
+        if (activeUtterance !== utterance) return;
+        stopSpeech(false);
+        note("O navegador não conseguiu reproduzir a leitura");
+      };
+      try { synth.speak(utterance); }
+      catch (error) { utterance.onerror(error); }
+    };
+    next(0);
+  }
   function note(message) { const toast = document.querySelector(".a11y-toast"); if (!toast) return; toast.textContent = message; toast.classList.add("show"); clearTimeout(toast._timer); toast._timer = setTimeout(() => toast.classList.remove("show"), 2500); }
   function update() { if (!document.body) return; ["contrast", "readable", "underline", "motion", "cursor"].forEach(key => { const button = document.querySelector(`[data-a11y="${key}"]`); if (button) button.setAttribute("aria-pressed", String(state[key])); }); const speech = document.querySelector('[data-a11y="speak"]'); if (speech) speech.setAttribute("aria-pressed", String(speaking)); const selection = document.querySelector('[data-a11y="select"]'); if (selection) selection.setAttribute("aria-pressed", String(document.documentElement.classList.contains("a11y-select-mode"))); const size = document.getElementById("a11yFont"); if (size) size.textContent = state.font + "%"; const filter = document.querySelector('[data-a11y="filter"]'); if (filter) filter.value = state.filter; const description = document.getElementById("a11yFilterDescription"); if (description) description.textContent = colorFilters[state.filter] || colorFilters.none; }
-
-  function loadVLibras() {
-    if (document.querySelector('script[data-librashub-vlibras]')) return;
-
-    let buttonObserver = null;
-    let findTimer = null;
-
-    const setImportant = (element, property, value) => {
-      if (!element) return;
-      const currentValue = element.style.getPropertyValue(property);
-      const currentPriority = element.style.getPropertyPriority(property);
-      if (currentValue === value && currentPriority === 'important') return;
-      element.style.setProperty(property, value, 'important');
-    };
-
-    const hideDuplicateVLibrasButtons = primaryButton => {
-      const hideInRoot = root => {
-        if (!root?.querySelectorAll) return;
-
-        root.querySelectorAll('[vw-access-button], .vpw-access-button').forEach(candidate => {
-          if (
-            candidate === primaryButton ||
-            candidate.contains(primaryButton) ||
-            primaryButton.contains(candidate)
-          ) return;
-
-          candidate.dataset.librashubVlibrasDuplicate = 'true';
-          candidate.setAttribute('aria-hidden', 'true');
-          setImportant(candidate, 'display', 'none');
-          setImportant(candidate, 'visibility', 'hidden');
-          setImportant(candidate, 'pointer-events', 'none');
-        });
-
-        root.querySelectorAll('*').forEach(element => {
-          if (element.shadowRoot) hideInRoot(element.shadowRoot);
-        });
-      };
-
-      hideInRoot(document);
-    };
-
-    const keepOfficialButtonCentered = () => {
-      const button = window.VLibrasWidget?.initBtn;
-      if (!button) return false;
-
-      button.dataset.librashubVlibrasPrimary = 'true';
-
-      /* Mantém somente o botão principal do VLibras no centro direito. */
-      setImportant(button, 'display', 'block');
-      setImportant(button, 'visibility', 'visible');
-      setImportant(button, 'pointer-events', 'auto');
-      setImportant(button, 'position', 'fixed');
-      setImportant(button, 'top', '50%');
-      setImportant(button, 'right', '18px');
-      setImportant(button, 'bottom', 'auto');
-      setImportant(button, 'left', 'auto');
-      setImportant(button, 'margin', '0');
-      setImportant(button, 'transform', 'translate3d(0,-50%,0)');
-      setImportant(button, 'z-index', '1000000');
-      setImportant(button, 'width', '52px');
-      setImportant(button, 'height', '52px');
-      setImportant(button, 'min-width', '52px');
-      setImportant(button, 'min-height', '52px');
-      setImportant(button, 'overflow', 'visible');
-      setImportant(button, 'border-radius', '14px');
-      setImportant(button, 'box-shadow', '0 10px 28px rgba(23,71,232,.28)');
-
-      hideDuplicateVLibrasButtons(button);
-
-      if (!button.dataset.librashubPositionBound) {
-        button.dataset.librashubPositionBound = 'true';
-        button.addEventListener('click', () => {
-          [0, 120, 400, 900].forEach(delay =>
-            setTimeout(keepOfficialButtonCentered, delay)
-          );
-        });
-      }
-
-      if (!buttonObserver) {
-        buttonObserver = new MutationObserver(() => {
-          keepOfficialButtonCentered();
-        });
-        buttonObserver.observe(button, {
-          attributes: true,
-          attributeFilter: ['style', 'class']
-        });
-      }
-
-      return true;
-    };
-
-    const waitForOfficialButton = () => {
-      let attempts = 0;
-      clearInterval(findTimer);
-      findTimer = setInterval(() => {
-        attempts += 1;
-        if (keepOfficialButtonCentered() || attempts >= 200) {
-          clearInterval(findTimer);
-          findTimer = null;
-        }
-      }, 100);
-    };
-
-    const duplicateObserver = new MutationObserver(() => {
-      const primaryButton = window.VLibrasWidget?.initBtn;
-      if (primaryButton) hideDuplicateVLibrasButtons(primaryButton);
-    });
-    duplicateObserver.observe(document.documentElement, {
-      childList: true,
-      subtree: true
-    });
-
-    const script = document.createElement('script');
-    script.src = 'https://vlibras.gov.br/app/vlibras-plugin.js';
-    script.async = true;
-    script.dataset.librashubVlibras = 'true';
-    script.addEventListener('load', waitForOfficialButton, { once: true });
-    document.body.appendChild(script);
-
-    /* O script oficial inicializa o próprio widget. Nenhum botão extra é criado. */
-    waitForOfficialButton();
-    window.addEventListener('resize', keepOfficialButtonCentered, { passive: true });
-    window.addEventListener('scroll', keepOfficialButtonCentered, { passive: true });
-  }
 
   window.LibrasA11y = { apply, setTheme: value => { state.theme = { claro: "light", escuro: "dark", automatico: "auto" }[value] || value; apply(); }, setFontSize: value => { state.font = { pequena: 90, media: 100, grande: 115 }[value] || Number(value) || 100; apply(); }, setContrast: value => { state.contrast = value === "on" || value === true; apply(); }, setPreference: (key,value) => { if (Object.prototype.hasOwnProperty.call(defaults,key)) { state[key]=value; apply(); } }, getState: () => ({...state}), getTheme: () => state.theme, getFontSize: () => state.font, getContrast: () => state.contrast };
   function syncPreferencesFromStorage(event) {

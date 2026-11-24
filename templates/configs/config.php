@@ -46,5 +46,8 @@ try {
 } catch (PDOException $e) {
     error_log("Falha de conexão com o banco LibrasHub: " . $e->getMessage());
     http_response_code(503);
-    die("Serviço temporariamente indisponível. Verifique a conexão com o banco de dados.");
+    if (function_exists("apiReply")) {
+        apiReply(503, ["message" => "Banco de dados temporariamente indisponível."]);
+    }
+    exit("Serviço temporariamente indisponível.");
 }

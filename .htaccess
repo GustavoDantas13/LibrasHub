@@ -1,0 +1,8 @@
+# Apache 2.4: mantenha este arquivo na raiz do LibrasHub.
+Options -Indexes
+RewriteEngine On
+
+# Bases SQL não devem ser servidas pelo servidor HTTP.
+RewriteRule \.(?:sql)(?:$|/) - [F,END,NC]
+RewriteRule ^static/uploads/social/((?:feed/)?[a-zA-Z0-9_-]+\.(?:jpg|jpeg|png|gif|webp|mp4|webm))$ templates/ajax/social_media.php?file=$1 [END,NC]
+RewriteRule ^static/uploads/social/(?:feed/|[^/]*$) - [F,END,NC]

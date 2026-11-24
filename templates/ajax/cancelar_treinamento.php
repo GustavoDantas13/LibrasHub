@@ -1,4 +1,8 @@
 <?php
+require_once __DIR__ . '/../configs/translator_admin.php';
+require_once __DIR__ . '/../configs/config.php';
+$operationOwner = translatorAdmin($pdo, 'POST');
+
 
 header("Content-Type: application/json; charset=utf-8");
 
@@ -11,21 +15,13 @@ set_time_limit(30);
 
 if (!function_exists("curl_init")) {
 
-    http_response_code(500);
-
-    echo json_encode([
+    apiReply(500, [
         "success" => false,
         "error" => "A extensão cURL do PHP não está habilitada."
-    ], JSON_UNESCAPED_UNICODE);
-
-    exit;
+    ]);
 }
 
-$jobId = isset($_POST["job_id"])
-    ? trim($_POST["job_id"])
-    : "";
-
-
+$jobId = translatorCheckJob($_POST["job_id"] ?? null);
 
 $postFields = [];
 
@@ -39,7 +35,7 @@ $curl = curl_init();
 curl_setopt_array($curl, [
 
     CURLOPT_URL =>
-        "http://127.0.0.1:5000/cancelar_treinamento",
+        pythonTranslatorUrl("/cancelar_treinamento"),
 
     CURLOPT_POST => true,
 
@@ -70,15 +66,11 @@ $codigoHttp = curl_getinfo(
 
 if ($resposta === false) {
 
-    http_response_code(502);
-
-    echo json_encode([
+    apiReply(502, [
         "success" => false,
         "error" => "Não foi possível solicitar o cancelamento.",
         "detalhes" => $erroCurl
-    ], JSON_UNESCAPED_UNICODE);
-
-    exit;
+    ]);
 }
 
 
@@ -89,17 +81,13 @@ $json = json_decode(
 
 if (!is_array($json)) {
 
-    http_response_code(502);
-
-    echo json_encode([
+    apiReply(502, [
         "success" => false,
         "error" => "O Flask retornou uma resposta inválida.",
         "http_code_flask" => $codigoHttp,
         "resposta_flask" => $resposta,
         "erro_json" => json_last_error_msg()
-    ], JSON_UNESCAPED_UNICODE);
-
-    exit;
+    ]);
 }
 
 
@@ -115,9 +103,4 @@ if ($codigoHttp >= 400) {
 
 
 
-echo json_encode(
-    $json,
-    JSON_UNESCAPED_UNICODE |
-    JSON_UNESCAPED_SLASHES
-);
-?>
+apiReply($codigoHttp >= 400 ? $codigoHttp : 200, $json);

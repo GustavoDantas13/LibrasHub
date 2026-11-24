@@ -1,27 +1,7 @@
 <?php
+declare(strict_types=1);
 
-header("Content-Type: application/json");
+require_once __DIR__ . '/../configs/api.php';
 
-function limparPasta($pasta){
-
-    if(!is_dir($pasta)){
-        return;
-    }
-
-    foreach(glob($pasta . "/*") as $arquivo){
-
-        if(is_file($arquivo)){
-            unlink($arquivo);
-        }
-
-    }
-
-}
-
-limparPasta(__DIR__ . "/temp");
-
-echo json_encode([
-    "success" => true
-]);
-
-?>
+// Endpoint legado aposentado. Cada processamento limpa apenas seu temporário.
+apiReply(410, ['message' => 'A limpeza global de vídeos foi desativada.']);

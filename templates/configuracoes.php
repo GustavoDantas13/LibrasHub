@@ -192,9 +192,9 @@ if (
 
 <link
     rel="stylesheet"
-    href="../static/css/style.css"
+    href="../static/css/style.css?v=80"
 >
-<link rel="stylesheet" href="../static/css/app-shell.css">
+<link rel="stylesheet" href="../static/css/app-shell.css?v=80">
 
 <link
     rel="stylesheet"
@@ -575,6 +575,7 @@ body{
 </style>
 
 <link rel="stylesheet" href="../static/css/sidebar.css">
+<link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
 
 <body class="app-shell app-dashboard settings-page">
@@ -651,6 +652,13 @@ body{
         </div>
     </section>
 
+    <?php if ($ehAdmin): ?>
+        <section class="panel settings-section account-actions" aria-label="Administração e moderação">
+            <a class="account-action" href="admin.php"><span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><strong>Administração</strong></span></a>
+            <a class="account-action" href="denuncias.php"><span><i class="fa-solid fa-flag" aria-hidden="true"></i><strong>Denúncias</strong></span></a>
+        </section>
+    <?php endif; ?>
+
     <section class="panel settings-section account-actions" aria-labelledby="accountActionsTitle">
         <div class="section-title" id="accountActionsTitle"><i class="fa-solid fa-user-gear" aria-hidden="true"></i> Conta</div>
         <a class="account-action" href="logout.php"><span><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i><strong>Sair da conta</strong><small>Encerrar a sessão neste dispositivo</small></span><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></a>
@@ -684,7 +692,8 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!deleteAcco
 const languageSelect=document.getElementById('idiomaInterface');
 if(languageSelect)languageSelect.value=localStorage.getItem('libras_idioma')||'pt-BR';
 </script>
-<script src="../static/js/acessibility.js?v=67" defer></script>
+<script src="../static/js/acessibility.js?v=82" defer></script>
+<?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>
 
 </html>

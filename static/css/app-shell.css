@@ -1,6 +1,6 @@
 /* LibrasHub UI System — compartilhado pela prévia, dashboard, ajuda e locais. */
 :root{
-  --ui-bg:#ffea76;--ui-surface:#fff;--ui-surface-soft:#f7f9fc;--ui-text:#172033;
+  --ui-bg:#e3c355;--ui-surface:#fff;--ui-surface-soft:#f7f9fc;--ui-text:#172033;
   --ui-muted:#526176;--ui-border:#d7e0ea;--ui-brand:#1747e8;--ui-brand-hover:#1038bd;
   --ui-accent:#087f78;--ui-warning:#a35a00;--ui-danger:#b42318;--ui-field-bg:#fff;--ui-radius:16px;
   --ui-shadow:0 12px 35px rgba(28,39,60,.09);--ui-font:'IBM Plex Sans','Segoe UI',Arial,sans-serif;

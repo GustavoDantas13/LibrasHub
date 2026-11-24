@@ -1,4 +1,8 @@
 <?php
+require_once __DIR__ . '/../configs/translator_admin.php';
+require_once __DIR__ . '/../configs/config.php';
+$operationOwner = translatorAdmin($pdo, 'POST');
+
 
 header("Content-Type: application/json; charset=utf-8");
 
@@ -14,16 +18,7 @@ function responder(
     array $dados,
     int $codigo = 200
 ): void {
-
-    http_response_code($codigo);
-
-    echo json_encode(
-        $dados,
-        JSON_UNESCAPED_UNICODE |
-        JSON_UNESCAPED_SLASHES
-    );
-
-    exit;
+    apiReply($codigo, $dados);
 }
 
 
@@ -152,7 +147,7 @@ if (!isset($_FILES["mediaFile"])) {
 
 
 if (
-    !isset($_POST["dataset"]) ||
+    !is_string($_POST["dataset"] ?? null) ||
     trim($_POST["dataset"]) === ""
 ) {
 
@@ -243,10 +238,7 @@ if (
 }
 
 
-$tempDir =
-    __DIR__
-    . DIRECTORY_SEPARATOR
-    . "temp";
+$tempDir = sys_get_temp_dir();
 
 
 if (
@@ -299,14 +291,25 @@ if (!$mime) {
 }
 
 
-/* Envio ao Flask */
+
+register_shutdown_function(static function () use ($destino): void {
+    if (is_file($destino)) @unlink($destino);
+});
+
+if (mb_strlen($dataset) > 255 || preg_match('~[/\\\x00-\x1F]~', $dataset)
+    || in_array($dataset, ['.', '..'], true)) {
+    apiReply(422, ['message' => 'Nome de dataset inválido.']);
+}
+translatorDataset($pdo, $operationOwner, $dataset, true);
+session_write_close();
+
 
 $curl = curl_init();
 
 curl_setopt_array($curl, [
 
     CURLOPT_URL =>
-        "http://127.0.0.1:5000/criar_dataset",
+        pythonTranslatorUrl("/criar_dataset"),
 
     CURLOPT_POST => true,
 

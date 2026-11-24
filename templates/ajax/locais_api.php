@@ -1,15 +1,15 @@
 <?php
 declare(strict_types=1);
 
-session_start();
+require_once __DIR__ . '/../configs/api.php';
+require_once __DIR__ . '/../configs/config.php';
+require_once __DIR__ . '/../configs/upload_helpers.php';
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
 function out(bool $ok, array $data = [], int $status = 200): never
 {
-    http_response_code($status);
-    echo json_encode(['ok' => $ok] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    exit;
+    apiReply($status, ['ok' => $ok] + $data);
 }
 
 if (empty($_SESSION['usuario_id'])) {
@@ -18,7 +18,11 @@ if (empty($_SESSION['usuario_id'])) {
 
 require_once __DIR__ . '/../configs/config.php';
 require_once __DIR__ . '/../configs/social_schema.php';
-ensureSocialSchema($pdo);
+try { ensureSocialSchema($pdo); }
+catch (Throwable $error) {
+    error_log($error->getMessage());
+    out(false, ['message' => 'Banco de locais indisponível.'], 503);
+}
 
 $uid = (int) $_SESSION['usuario_id'];
 if (empty($_SESSION['locais_csrf'])) {
@@ -86,6 +90,7 @@ try {
         FOREIGN KEY(id_usuario) REFERENCES usuario(id_usuario) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
     error_log($e->getMessage());
     out(false, ['message' => 'Não foi possível preparar o módulo de locais.'], 500);
 }
@@ -94,9 +99,8 @@ $action = (string) ($_REQUEST['action'] ?? 'list');
 
 function csrf(): void
 {
-    if (!hash_equals((string) ($_SESSION['locais_csrf'] ?? ''), (string) ($_POST['csrf'] ?? ''))) {
-        out(false, ['message' => 'Sessão inválida. Atualize a página.'], 403);
-    }
+    apiMethod('POST');
+    apiCsrf('locais_csrf', $_POST['csrf'] ?? null);
 }
 
 function clean(string $value, int $max): string
@@ -232,38 +236,73 @@ function geocodeWithNominatim(array $local): ?array
         return null;
     }
 
-    $wantedCity = normalizedLocationText((string) ($local['cidade'] ?? ''));
-    $wantedCep = preg_replace('/\D/', '', (string) ($local['cep'] ?? ''));
-    $genericTypes = ['administrative', 'city', 'town', 'village', 'municipality', 'state', 'county', 'postcode', 'country'];
+    return selectGeocodeCandidate($local, $json);
+}
 
-    foreach ($json as $candidate) {
-        if (!is_array($candidate) || !isset($candidate['lat'], $candidate['lon']) || !validCoordinates($candidate['lat'], $candidate['lon'])) {
-            continue;
+/** Ranqueia endereços estruturados, em vez de aceitar o primeiro retorno. */
+function selectGeocodeCandidate(array $local, array $candidates): ?array
+{
+    $wantedCity = trim(normalizedLocationText((string) ($local['cidade'] ?? '')));
+    $wantedUf = strtoupper(trim((string) ($local['uf'] ?? '')));
+    $wantedCep = preg_replace('/\D/', '', (string) ($local['cep'] ?? ''));
+    $wantedNumber = trim(normalizedLocationText((string) ($local['numero'] ?? '')));
+    $wantedDistrict = trim(normalizedLocationText((string) ($local['bairro'] ?? '')));
+    $streetKey = static function (string $value): string {
+        $normalized = trim(normalizedLocationText($value));
+        return preg_replace('/^(rua|r|avenida|av|travessa|tv|rodovia|rod|estrada|est) +/', '', $normalized) ?? '';
+    };
+    $wantedStreet = $streetKey((string) ($local['logradouro'] ?? ''));
+    if ($wantedStreet === '' || $wantedCity === '') return null;
+
+    $best = null;
+    $bestScore = -1;
+    $generic = ['administrative', 'city', 'town', 'village', 'municipality', 'state', 'county', 'postcode', 'country'];
+
+    foreach ($candidates as $candidate) {
+        if (!is_array($candidate) || !validCoordinates($candidate['lat'] ?? null, $candidate['lon'] ?? null)) continue;
+        $address = $candidate['address'] ?? null;
+        $type = (string) ($candidate['addresstype'] ?? $candidate['type'] ?? '');
+        if (!is_array($address) || in_array($type, $generic, true)) continue;
+        if (isset($address['country_code']) && strtolower((string) $address['country_code']) !== 'br') continue;
+
+        $cityMatches = false;
+        foreach (['city', 'town', 'village', 'municipality'] as $key) {
+            if (trim(normalizedLocationText((string) ($address[$key] ?? ''))) === $wantedCity) $cityMatches = true;
         }
-        $address = is_array($candidate['address'] ?? null) ? $candidate['address'] : [];
-        $type = mb_strtolower((string) ($candidate['addresstype'] ?? $candidate['type'] ?? ''), 'UTF-8');
-        if (in_array($type, $genericTypes, true)) {
-            continue;
+        if (!$cityMatches) continue;
+
+        $iso = strtoupper((string) ($address['ISO3166-2-lvl4'] ?? ''));
+        if ($wantedUf !== '' && $iso !== '' && $iso !== 'BR-' . $wantedUf) continue;
+        $stateMatches = $wantedUf !== '' && $iso === 'BR-' . $wantedUf;
+
+        $street = (string) ($address['road'] ?? $address['pedestrian'] ?? $address['residential']
+            ?? $address['footway'] ?? $address['cycleway'] ?? '');
+        if ($street === '' && in_array($type, ['road', 'residential', 'pedestrian'], true)) {
+            $street = (string) ($candidate['name'] ?? '');
         }
-        $resultCity = normalizedLocationText((string) ($address['city'] ?? $address['town'] ?? $address['village'] ?? $address['municipality'] ?? ''));
-        if ($wantedCity !== '' && $resultCity !== '' && !str_contains($resultCity, $wantedCity) && !str_contains($wantedCity, $resultCity)) {
-            continue;
-        }
-        $resultCep = preg_replace('/\D/', '', (string) ($address['postcode'] ?? ''));
-        if ($wantedCep !== '' && $resultCep !== '' && substr($wantedCep, 0, 5) !== substr($resultCep, 0, 5)) {
-            continue;
-        }
-        $wantedNumber = normalizedLocationText((string) ($local['numero'] ?? ''));
-        $resultNumber = normalizedLocationText((string) ($address['house_number'] ?? ''));
-        $precision = $wantedNumber !== '' && $resultNumber === $wantedNumber ? 'numero' : 'rua';
-        return [
+        if ($streetKey($street) !== $wantedStreet) continue;
+
+        $cep = preg_replace('/\D/', '', (string) ($address['postcode'] ?? ''));
+        $cepMatches = strlen($wantedCep) === 8 && $wantedCep === $cep;
+        if (strlen($wantedCep) === 8 && strlen($cep) === 8 && !$cepMatches) continue;
+        if ($wantedUf !== '' && !$stateMatches && !$cepMatches) continue;
+
+        $number = trim(normalizedLocationText((string) ($address['house_number'] ?? '')));
+        if ($wantedNumber !== '' && $number !== '' && $number !== $wantedNumber) continue;
+        $exact = $wantedNumber !== '' && $number === $wantedNumber;
+        $district = trim(normalizedLocationText((string) ($address['suburb'] ?? $address['neighbourhood'] ?? $address['quarter'] ?? '')));
+        $score = ($exact ? 100 : 0) + ($cepMatches ? 20 : 0) + ($stateMatches ? 10 : 0)
+            + ($district !== '' && $district === $wantedDistrict ? 5 : 0);
+        if ($score <= $bestScore) continue;
+        $bestScore = $score;
+        $best = [
             'latitude' => (float) $candidate['lat'],
             'longitude' => (float) $candidate['lon'],
             'label' => clean((string) ($candidate['display_name'] ?? ''), 500),
-            'precision' => $precision,
+            'precision' => $exact ? 'numero' : 'rua',
         ];
     }
-    return null;
+    return $best;
 }
 
 function resolveCoordinates(array $local): ?array
@@ -354,7 +393,9 @@ function uploadImages(array $files): array
         if (!move_uploaded_file($temporary, $directory . '/' . $name)) {
             out(false, ['message' => 'Falha ao salvar uma imagem.'], 500);
         }
-        $saved[] = '../static/uploads/locais/' . $name;
+        $url = '../static/uploads/locais/' . $name;
+        stageStoredUpload($url);
+        $saved[] = $url;
     }
     return $saved;
 }
@@ -451,7 +492,20 @@ try {
         if (!$coordinates || $coordinates['precision'] !== 'numero') {
             out(false, ['message' => 'Este local precisa ter o ponto confirmado. Edite-o e marque a posição exata no mapa.'], 409);
         }
-        $pdo->prepare('UPDATE locais SET latitude=?,longitude=?,coordinates_confirmed=1 WHERE id_local=?')->execute([$coordinates['latitude'], $coordinates['longitude'], $id]);
+        // Preserve a confirmação manual se o endereço mudou durante a consulta.
+        $update = $pdo->prepare("UPDATE locais SET latitude=?,longitude=?,coordinates_confirmed=1
+            WHERE id_local=? AND status='aprovado' AND coordinates_confirmed=0
+            AND logradouro <=> ? AND numero <=> ? AND bairro <=> ? AND cidade <=> ? AND uf <=> ? AND cep <=> ?");
+        $update->execute([$coordinates['latitude'], $coordinates['longitude'], $id,
+            $local['logradouro'], $local['numero'], $local['bairro'], $local['cidade'], $local['uf'], $local['cep']]);
+        if (!$update->rowCount()) {
+            $statement->execute([$id]);
+            $current = $statement->fetch();
+            if (!$current || !(bool) $current['coordinates_confirmed'] || !validCoordinates($current['latitude'], $current['longitude'])) {
+                out(false, ['message' => 'O endereço mudou. Atualize a listagem antes de localizar novamente.'], 409);
+            }
+            out(true, ['latitude' => (float) $current['latitude'], 'longitude' => (float) $current['longitude']]);
+        }
         out(true, ['latitude' => $coordinates['latitude'], 'longitude' => $coordinates['longitude']]);
     }
 
@@ -489,6 +543,7 @@ try {
             $place['complemento'], $place['bairro'], $place['cidade'], $place['uf'], $coordinates[0], $coordinates[1], 1,
             $place['horario'], $place['datas'], json_encode($place['acessibilidades']), $images[0], json_encode($images),
         ]);
+        commitStoredUploads();
         $id = (int) $pdo->lastInsertId();
         out(true, ['id' => $id, 'local' => fetchPlace($pdo, $id), 'message' => 'Local publicado com sucesso.']);
     }
@@ -496,6 +551,9 @@ try {
     if ($action === 'update') {
         csrf();
         $id = (int) ($_POST['id_local'] ?? 0);
+        $pdo->beginTransaction();
+        $lock = $pdo->prepare('SELECT id_local FROM locais WHERE id_local = ? FOR UPDATE');
+        $lock->execute([$id]);
         $current = findManagedPlace($pdo, $uid, $id);
         $place = normalizePlaceInput($_POST);
         $coordinates = coordinatesFromInput($_POST);
@@ -511,6 +569,18 @@ try {
             $place['complemento'], $place['bairro'], $place['cidade'], $place['uf'], $coordinates[0], $coordinates[1],
             $place['horario'], $place['datas'], json_encode($place['acessibilidades']), $images[0], json_encode($images), $id,
         ]);
+        $pdo->commit();
+        commitStoredUploads();
+        if ($newImages) {
+            $previous = json_decode((string) $current['galeria'], true);
+            if (!is_array($previous)) $previous = [];
+            $previous[] = (string) $current['imagem_principal'];
+            foreach (array_unique($previous) as $url) {
+                if (is_string($url) && preg_match('~^\.\./static/uploads/locais/[a-f0-9]{32}\.(?:jpg|png|webp)$~D', $url)) {
+                    removeStoredUpload($url);
+                }
+            }
+        }
         out(true, ['local' => fetchPlace($pdo, $id), 'message' => 'Local atualizado com sucesso.']);
     }
 
@@ -543,6 +613,7 @@ try {
 
     out(false, ['message' => 'Ação inválida.'], 400);
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) $pdo->rollBack();
     error_log($e->getMessage());
     out(false, ['message' => 'Não foi possível concluir a operação.'], 500);
 }

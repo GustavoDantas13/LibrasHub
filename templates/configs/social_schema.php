@@ -11,7 +11,7 @@ function ensureSocialSchema(PDO $pdo): void
             $check = $pdo->prepare('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name=?');
             $check->execute([$table]);
             if ((bool)$check->fetchColumn()) continue;
-            $migration = dirname(__DIR__, 2).'/database/migrations/20260918_engagement_moderation.sql';
+            $migration = dirname(__DIR__, 2).'/migrations/002-social-complementar.sql';
             if (!is_file($migration)) throw new RuntimeException('Migração de engajamento e denúncias não encontrada.');
             foreach (array_filter(array_map('trim', preg_split('/;\s*(?:\r?\n|$)/', (string)file_get_contents($migration)) ?: [])) as $statement) $pdo->exec($statement);
             break;
@@ -74,7 +74,7 @@ function ensureSocialSchema(PDO $pdo): void
     $followersCheck = $pdo->prepare("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='social_seguidores'");
     $followersCheck->execute();
     if (!(bool)$followersCheck->fetchColumn()) {
-        $followersMigration = dirname(__DIR__, 2).'/database/migrations/20260917_followers.sql';
+        $followersMigration = dirname(__DIR__, 2).'/migrations/002-social-complementar.sql';
         if (!is_file($followersMigration)) throw new RuntimeException('Migração de seguidores não encontrada.');
         foreach (array_filter(array_map('trim', preg_split('/;\s*(?:\r?\n|$)/', (string)file_get_contents($followersMigration)) ?: [])) as $statement) $pdo->exec($statement);
     }

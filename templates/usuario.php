@@ -374,9 +374,9 @@ $estaOnline =
 
 <link
     rel="stylesheet"
-    href="../static/css/style.css"
+    href="../static/css/style.css?v=80"
 >
-<link rel="stylesheet" href="../static/css/app-shell.css">
+<link rel="stylesheet" href="../static/css/app-shell.css?v=80">
 
 <script>
 
@@ -1282,6 +1282,7 @@ body{
 
 <link rel="stylesheet" href="../static/css/sidebar.css">
 <link rel="stylesheet" href="../static/css/profile-settings.css">
+<link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
 
 <body class="app-shell app-dashboard profile-settings-page">
@@ -2485,7 +2486,8 @@ function verificarConfirmacao(){
 </script>
 
 
-<script src="../static/js/acessibility.js?v=67" defer></script>
+<script src="../static/js/acessibility.js?v=82" defer></script>
+<?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>
 
 </html>

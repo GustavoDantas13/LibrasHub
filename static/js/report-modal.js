@@ -84,6 +84,7 @@
 
           <p class="report-modal__intro" id="reportIntro">A denúncia será enviada à moderação do LibrasHub. A pessoa ou comunidade denunciada não verá quem enviou a denúncia.</p>
 
+          <div class="report-image" id="reportImage" hidden></div>
           <form id="reportForm" novalidate>
             <fieldset class="report-reasons">
               <legend>O que aconteceu?</legend>
@@ -151,6 +152,23 @@
       if (!TYPE_LABELS[type] || !Number.isInteger(id) || id < 1) return;
 
       target = { type, id, source: String(trigger.dataset.reportSource || (location.pathname + location.search + location.hash)).slice(0, 500) };
+      const currentTarget = target;
+      const preview = document.getElementById("reportImage");
+      preview.replaceChildren();
+      preview.hidden = true;
+      fetch(config.api + "?" + new URLSearchParams({action: "report_preview", type, id}))
+        .then(response => response.ok ? response.json() : null)
+        .then(result => {
+          if (target !== currentTarget || !result?.image_url) return;
+          const image = document.createElement("img");
+          image.alt = "Imagem do conteúdo denunciado";
+          image.addEventListener("load", () => {
+            if (target === currentTarget) preview.hidden = false;
+          }, {once: true});
+          image.src = result.image_url;
+          preview.replaceChildren(image);
+        })
+        .catch(() => {});
       lastTrigger = trigger;
       resetForm();
       document.getElementById("reportTargetLabel").textContent = deriveLabel(trigger, type);

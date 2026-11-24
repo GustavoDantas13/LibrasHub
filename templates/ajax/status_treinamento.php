@@ -1,4 +1,8 @@
 <?php
+require_once __DIR__ . '/../configs/translator_admin.php';
+require_once __DIR__ . '/../configs/config.php';
+$operationOwner = translatorAdmin($pdo, 'GET');
+
 
 header(
     "Content-Type: application/json; charset=utf-8"
@@ -27,18 +31,7 @@ function responder(
     array $dados,
     int $codigo = 200
 ): void {
-
-    http_response_code(
-        $codigo
-    );
-
-    echo json_encode(
-        $dados,
-        JSON_UNESCAPED_UNICODE |
-        JSON_UNESCAPED_SLASHES
-    );
-
-    exit;
+    apiReply($codigo, $dados);
 }
 
 
@@ -68,15 +61,8 @@ if (
 }
 
 
-$jobId =
-    isset(
-        $_GET["job_id"]
-    )
-        ? trim(
-            (string) $_GET["job_id"]
-        )
-        : "";
-
+$jobId = translatorCheckJob($_GET["job_id"] ?? null);
+session_write_close();
 
 $desdeLog =
     isset(
@@ -116,7 +102,7 @@ if (
 
 
 $url =
-    "http://127.0.0.1:5000/status_treinamento?"
+    pythonTranslatorUrl("/status_treinamento") . "?"
     .
     http_build_query(
         $query

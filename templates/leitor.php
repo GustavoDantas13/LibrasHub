@@ -3,6 +3,7 @@
 session_start();
 
 require_once "configs/config.php";
+$_SESSION["translator_reader_csrf"] ??= bin2hex(random_bytes(32));
 
 $usuarioLogado = false;
 $ehAdmin = false;
@@ -76,7 +77,7 @@ if (!empty($_SESSION["usuario_id"])) {
 
 <link
     rel="stylesheet"
-    href="../static/css/style.css"
+    href="../static/css/style.css?v=80"
 >
 
 
@@ -626,10 +627,11 @@ body{
 </style>
 
 <link rel="stylesheet" href="../static/css/sidebar.css">
+<link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
 
 
-<body>
+<body class="reader-page">
 
 
 <?php $sidebarId = "sidebarNav"; include __DIR__ . "/partials/sidebar.php"; ?>
@@ -769,6 +771,7 @@ body{
                 </div>
 
 
+                <div class="reader-actions">
                 <button
                     class="icon-btn"
                     type="button"
@@ -785,6 +788,7 @@ body{
                 >
                     <i class="fa-solid fa-trash-can" aria-hidden="true"></i> Limpar texto
                 </button>
+                </div>
 
             </div>
 
@@ -854,6 +858,9 @@ let ativo = false;
 let captura = null;
 
 let enviando = false;
+let captureRevision = 0;
+let frameController = null;
+const readerCsrf = <?= json_encode($_SESSION["translator_reader_csrf"]) ?>;
 
 
 /* Captura */
@@ -898,6 +905,7 @@ function iniciarCaptura(){
 
 
             enviando = true;
+            const revision = captureRevision;
 
 
             canvas.width =
@@ -920,6 +928,7 @@ function iniciarCaptura(){
 
                 async (blob) => {
 
+                    if (revision !== captureRevision) return;
                     if(!blob){
 
                         enviando = false;
@@ -940,6 +949,8 @@ function iniciarCaptura(){
                     );
 
 
+                    const controller = new AbortController();
+                    frameController = controller;
                     try{
 
                         const resposta =
@@ -947,7 +958,9 @@ function iniciarCaptura(){
                                 "ajax/traducao_tempo_real.php",
                                 {
                                     method:"POST",
-                                    body:form
+                                    body:form,
+                                    signal: controller.signal,
+                                    headers: {"X-CSRF-Token": readerCsrf}
                                 }
                             );
 
@@ -956,6 +969,7 @@ function iniciarCaptura(){
                             await resposta.text();
 
 
+                        if (revision !== captureRevision) return;
                         let dados;
 
 
@@ -969,8 +983,7 @@ function iniciarCaptura(){
                         }catch(erro){
 
                             console.error(
-                                "Resposta inválida:",
-                                texto
+                                "Resposta inválida do serviço de reconhecimento."
                             );
 
                             return;
@@ -978,10 +991,7 @@ function iniciarCaptura(){
                         }
 
 
-                        console.log(
-                            "Resposta:",
-                            dados
-                        );
+
 
 
                         tratarRespostaTraducao(
@@ -991,6 +1001,7 @@ function iniciarCaptura(){
 
                     }catch(erro){
 
+                        if (revision !== captureRevision || erro.name === "AbortError") return;
                         console.error(
                             "Erro na tradução:",
                             erro
@@ -1005,7 +1016,7 @@ function iniciarCaptura(){
 
                     }finally{
 
-                        enviando = false;
+                        if (revision === captureRevision) { enviando = false; frameController = null; }
 
                     }
 
@@ -1297,6 +1308,9 @@ function desligarCamera(){
     }
 
 
+    captureRevision++;
+    frameController?.abort();
+    frameController = null;
     enviando = false;
 
 
@@ -1448,6 +1462,10 @@ function lerVoz(){
 /* Limpar tradução */
 
 async function limparTexto(){
+    captureRevision++;
+    frameController?.abort();
+    frameController = null;
+    enviando = false;
 
     fraseCompleta.textContent =
         "A tradução aparecerá aqui...";
@@ -1472,7 +1490,8 @@ async function limparTexto(){
             await fetch(
                 "ajax/limpar_traducao.php",
                 {
-                    method:"POST"
+                    method:"POST",
+                    headers: {"X-CSRF-Token": readerCsrf}
                 }
             );
 
@@ -1542,160 +1561,7 @@ window.addEventListener(
 
 <!-- MENU MOBILE -->
 
-<button
-    class="menu-toggle"
-    id="menuToggle"
-    type="button"
-    aria-label="Abrir menu"
-    aria-expanded="false"
->
-    &#9776;
-</button>
 
-
-<div
-    class="sidebar-overlay"
-    id="sidebarOverlay"
-></div>
-
-
-<script>
-(function(){
-
-    var btn =
-        document.getElementById(
-            "menuToggle"
-        );
-
-    var sidebar =
-        document.querySelector(
-            ".sidebar"
-        );
-
-    var overlay =
-        document.getElementById(
-            "sidebarOverlay"
-        );
-
-    if(
-        !btn ||
-        !sidebar ||
-        !overlay
-    ){
-        return;
-    }
-
-    function openMenu(){
-
-        sidebar.classList.add(
-            "open"
-        );
-
-        overlay.classList.add(
-            "open"
-        );
-
-        btn.innerHTML =
-            "&#10005;";
-
-        btn.setAttribute(
-            "aria-label",
-            "Fechar menu"
-        );
-
-        btn.setAttribute(
-            "aria-expanded",
-            "true"
-        );
-
-        document.body.style.overflow =
-            "hidden";
-    }
-
-    function closeMenu(){
-
-        sidebar.classList.remove(
-            "open"
-        );
-
-        overlay.classList.remove(
-            "open"
-        );
-
-        btn.innerHTML =
-            "&#9776;";
-
-        btn.setAttribute(
-            "aria-label",
-            "Abrir menu"
-        );
-
-        btn.setAttribute(
-            "aria-expanded",
-            "false"
-        );
-
-        document.body.style.overflow =
-            "";
-    }
-
-    btn.addEventListener(
-        "click",
-        function(){
-
-            sidebar.classList.contains(
-                "open"
-            )
-                ? closeMenu()
-                : openMenu();
-        }
-    );
-
-    overlay.addEventListener(
-        "click",
-        closeMenu
-    );
-
-    sidebar
-        .querySelectorAll("a")
-        .forEach(
-            function(a){
-
-                a.addEventListener(
-                    "click",
-                    closeMenu
-                );
-            }
-        );
-
-    document.addEventListener(
-        "keydown",
-        function(event){
-
-            if(
-                event.key === "Escape" &&
-                sidebar.classList.contains("open")
-            ){
-                closeMenu();
-            }
-        }
-    );
-
-    window.addEventListener(
-        "resize",
-        function(){
-
-            if(
-                window.innerWidth > 900 &&
-                sidebar.classList.contains("open")
-            ){
-                closeMenu();
-            }
-        }
-    );
-
-})();
-</script>
 
 
 
@@ -1743,7 +1609,8 @@ window.addEventListener(
 </script>
 
 
-<script src="../static/js/acessibility.js?v=67" defer></script>
+<script src="../static/js/acessibility.js?v=82" defer></script>
+<?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>
 
 </html>

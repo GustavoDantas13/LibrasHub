@@ -49,3 +49,22 @@ function removeStoredUpload(?string $url): void
         @unlink($realPath);
     }
 }
+
+/** Remove somente arquivos novos que ainda não ganharam referência no banco. */
+function stageStoredUpload(string $url): void
+{
+    $GLOBALS['librashub_pending_uploads'][$url] = true;
+    static $registered = false;
+    if ($registered) return;
+    $registered = true;
+    register_shutdown_function(static function (): void {
+        foreach (array_keys($GLOBALS['librashub_pending_uploads'] ?? []) as $path) {
+            removeStoredUpload($path);
+        }
+    });
+}
+
+function commitStoredUploads(): void
+{
+    $GLOBALS['librashub_pending_uploads'] = [];
+}

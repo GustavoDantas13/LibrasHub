@@ -3,6 +3,7 @@
 
 session_start();
 
+require_once "configs/api.php";
 require_once "configs/config.php";
 require_once "configs/social_schema.php";
 
@@ -62,6 +63,10 @@ $TIPOS_VALIDOS = [
 ];
 
 if ($ehAdmin) {
+    $_SESSION["translator_admin_csrf"] ??= bin2hex(random_bytes(32));
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        apiCsrf('translator_admin_csrf', $_SERVER['HTTP_X_CSRF_TOKEN'] ?? $_POST['_admin_csrf'] ?? null);
+    }
     ensureSocialSchema($pdo);
     if (empty($_SESSION["social_csrf"])) {
         $_SESSION["social_csrf"] = bin2hex(random_bytes(24));
@@ -2000,8 +2005,9 @@ $inicial =
         crossorigin="anonymous" referrerpolicy="no-referrer">
 
 
-    <link rel="stylesheet" href="../static/css/style.css">
-    <link rel="stylesheet" href="../static/css/moderation.css?v=69">
+    <link rel="stylesheet" href="../static/css/style.css?v=80">
+    <link rel="stylesheet" href="../static/css/app-shell.css?v=80">
+    <link rel="stylesheet" href="../static/css/moderation.css?v=82">
 
 
     <script>
@@ -2619,6 +2625,7 @@ $inicial =
     </style>
 
 <link rel="stylesheet" href="../static/css/sidebar.css">
+<link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
 
 
@@ -3326,6 +3333,7 @@ $inicial =
                                         action="admin.php"
                                         class="form-excluir-gesto"
                                     >
+<input type="hidden" name="_admin_csrf" value="<?= htmlspecialchars($_SESSION['translator_admin_csrf'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
 
                                         <input type="hidden" name="acao" value="excluir_gesto">
@@ -3994,6 +4002,7 @@ $inicial =
                                         action="admin.php"
                                         class="form-ativar-modelo"
                                     >
+<input type="hidden" name="_admin_csrf" value="<?= htmlspecialchars($_SESSION['translator_admin_csrf'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
                                         <input
                                             type="hidden"
@@ -4033,6 +4042,7 @@ $inicial =
                                             );
                                         "
                                     >
+<input type="hidden" name="_admin_csrf" value="<?= htmlspecialchars($_SESSION['translator_admin_csrf'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
                                         <input
                                             type="hidden"
@@ -4215,6 +4225,7 @@ $inicial =
                                                 ENT_QUOTES,
                                                 "UTF-8"
                                             ) ?>">
+<input type="hidden" name="_admin_csrf" value="<?= htmlspecialchars($_SESSION['translator_admin_csrf'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
 
                                                 <input type="hidden" name="acao" value="atualizar_tipo_usuario">
@@ -4323,6 +4334,7 @@ $inicial =
                                                 'Excluir esta conta permanentemente?'
                                             );
                                         ">
+<input type="hidden" name="_admin_csrf" value="<?= htmlspecialchars($_SESSION['translator_admin_csrf'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
 
 
                                                     <input type="hidden" name="acao" value="excluir_usuario">
@@ -4669,9 +4681,15 @@ $inicial =
 
     <?php if ($ehAdmin): ?>
 
-        <script src="../static/js/admin-reports.js?v=2" defer></script>
+        <script src="../static/js/admin-reports.js?v=72" defer></script>
 
         <script>
+        const translatorAdminFetch = (url, options = {}) => {
+            const headers = new Headers(options.headers);
+            headers.set('X-CSRF-Token', <?= json_encode($_SESSION['translator_admin_csrf'] ?? '') ?>);
+            return fetch(url, {...options, headers});
+        };
+
 
             /* Abas */
 
@@ -5546,7 +5564,7 @@ $inicial =
                 );
 
                 const resposta =
-                    await fetch(
+                    await translatorAdminFetch(
                         "admin.php?ajax=registrar_gesto",
                         {
                             method: "POST",
@@ -5674,7 +5692,7 @@ $inicial =
 
 
                             const resposta =
-                                await fetch(
+                                await translatorAdminFetch(
                                     "ajax/criar_dataset.php",
                                     {
                                         method: "POST",
@@ -5726,7 +5744,7 @@ $inicial =
 
 
                         const respostaFinal =
-                            await fetch(
+                            await translatorAdminFetch(
                                 "ajax/finalizar_dataset.php",
                                 {
                                     method: "POST",
@@ -5927,7 +5945,7 @@ $inicial =
 
 
                         const resposta =
-                            await fetch(
+                            await translatorAdminFetch(
                                 "ajax/cancelar_dataset.php",
                                 {
                                     method: "POST",
@@ -7086,7 +7104,7 @@ $inicial =
             async function registrarModeloTreinado() {
 
                 const resposta =
-                    await fetch(
+                    await translatorAdminFetch(
                         "admin.php?ajax=registrar_modelo",
                         {
                             method: "POST"
@@ -7196,7 +7214,7 @@ $inicial =
 
 
                     const resposta =
-                        await fetch(
+                        await translatorAdminFetch(
                             "ajax/status_treinamento.php?"
                             +
                             parametros.toString(),
@@ -7463,7 +7481,7 @@ $inicial =
 
 
                         const resposta =
-                            await fetch(
+                            await translatorAdminFetch(
                                 "ajax/treinar_modelo.php",
                                 {
                                     method: "POST"
@@ -7566,7 +7584,7 @@ $inicial =
 
 
                         const resposta =
-                            await fetch(
+                            await translatorAdminFetch(
                                 "ajax/cancelar_treinamento.php",
 
                                 {
@@ -7818,6 +7836,7 @@ $inicial =
                                                 action="admin.php"
                                                 class="form-excluir-gesto"
                                             >
+<input type="hidden" name="_admin_csrf" value="<?= htmlspecialchars($_SESSION['translator_admin_csrf'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                                                 <input
                                                     type="hidden"
                                                     name="acao"
@@ -8017,6 +8036,7 @@ $inicial =
                                                     action="admin.php"
                                                     class="form-ativar-modelo"
                                                 >
+<input type="hidden" name="_admin_csrf" value="<?= htmlspecialchars($_SESSION['translator_admin_csrf'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                                                     <input
                                                         type="hidden"
                                                         name="acao"
@@ -8051,6 +8071,7 @@ $inicial =
                                                     action="admin.php"
                                                     onsubmit="return confirm('Deseja excluir permanentemente este modelo e seus arquivos?');"
                                                 >
+<input type="hidden" name="_admin_csrf" value="<?= htmlspecialchars($_SESSION['translator_admin_csrf'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
                                                     <input
                                                         type="hidden"
                                                         name="acao"
@@ -8235,7 +8256,7 @@ $inicial =
 
 
                         const resposta =
-                            await fetch(
+                            await translatorAdminFetch(
                                 "admin.php",
                                 {
                                     method: "POST",
@@ -8312,159 +8333,7 @@ $inicial =
     </script>
 
 
-    <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu" aria-controls="menuLateral" aria-expanded="false">
 
-        &#9776;
-
-    </button>
-
-
-    <div class="sidebar-overlay" id="sidebarOverlay"></div>
-
-
-
-    <script>
-
-        /* Menu mobile */
-
-        (function () {
-
-            const botao =
-                document.getElementById(
-                    "menuToggle"
-                );
-
-
-            const sidebar =
-                document.querySelector(
-                    ".sidebar"
-                );
-
-
-            const overlay =
-                document.getElementById(
-                    "sidebarOverlay"
-                );
-
-
-            if (
-                !botao ||
-                !sidebar ||
-                !overlay
-            ) {
-
-                return;
-            }
-
-
-            function abrir() {
-
-                sidebar.classList.add(
-                    "open"
-                );
-
-
-                overlay.classList.add(
-                    "open"
-                );
-
-
-                botao.innerHTML =
-                    "&#10005;";
-
-                botao.setAttribute(
-                    "aria-expanded",
-                    "true"
-                );
-
-                document.body.classList.add(
-                    "menu-open"
-                );
-            }
-
-
-            function fechar() {
-
-                sidebar.classList.remove(
-                    "open"
-                );
-
-
-                overlay.classList.remove(
-                    "open"
-                );
-
-
-                botao.innerHTML =
-                    "&#9776;";
-
-                botao.setAttribute(
-                    "aria-expanded",
-                    "false"
-                );
-
-                document.body.classList.remove(
-                    "menu-open"
-                );
-            }
-
-
-            botao.addEventListener(
-                "click",
-                () => {
-
-                    sidebar.classList.contains(
-                        "open"
-                    )
-                        ? fechar()
-                        : abrir();
-                }
-            );
-
-
-            overlay.addEventListener(
-                "click",
-                fechar
-            );
-
-
-            document.addEventListener(
-                "keydown",
-                evento => {
-                    if (evento.key === "Escape") {
-                        fechar();
-                    }
-                }
-            );
-
-
-            window.addEventListener(
-                "resize",
-                () => {
-                    if (window.innerWidth > 900) {
-                        fechar();
-                    }
-                }
-            );
-
-
-            sidebar
-                .querySelectorAll(
-                    "a"
-                )
-                .forEach(
-                    link => {
-
-                        link.addEventListener(
-                            "click",
-                            fechar
-                        );
-                    }
-                );
-
-        })();
-
-    </script>
 
 
 
@@ -8512,7 +8381,8 @@ $inicial =
     </script>
 
 
-<script src="../static/js/acessibility.js?v=69" defer></script>
+<script src="../static/js/acessibility.js?v=82" defer></script>
+<?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>
 
 </html>

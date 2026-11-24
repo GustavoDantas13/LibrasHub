@@ -28,12 +28,13 @@ if (empty($_SESSION['social_csrf'])) $_SESSION['social_csrf'] = bin2hex(random_b
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <title>Locais acessíveis | LibrasHub</title>
     <link rel="icon" href="../static/images/librashub-logo.png">
-    <link rel="stylesheet" href="../static/css/style.css">
-    <link rel="stylesheet" href="../static/css/app-shell.css">
+    <link rel="stylesheet" href="../static/css/style.css?v=80">
+    <link rel="stylesheet" href="../static/css/app-shell.css?v=80">
     <link rel="stylesheet" href="../static/css/report-modal.css?v=70">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
     <link rel="stylesheet" href="../static/css/sidebar.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
+<link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
 <body class="app-shell app-dashboard places-page">
 <?php $sidebarId = 'sidebarMenu'; include __DIR__ . '/partials/sidebar.php'; ?>
@@ -80,9 +81,9 @@ if (empty($_SESSION['social_csrf'])) $_SESSION['social_csrf'] = bin2hex(random_b
         <section class="places-results" aria-labelledby="resultsTitle">
             <div class="places-section-heading">
                 <div><h2 id="resultsTitle">Locais cadastrados</h2><p id="resultsDescription">Use os filtros para encontrar o local ideal.</p></div>
-                <div class="places-view-tabs" role="tablist" aria-label="Visualização dos locais">
-                    <button class="places-view-tab is-active" type="button" role="tab" aria-selected="true" data-place-scope="all">Todos</button>
-                    <button class="places-view-tab" type="button" role="tab" aria-selected="false" data-place-scope="mine">Meus locais</button>
+                <div class="places-view-tabs" role="group" aria-label="Visualização dos locais">
+                    <button class="places-view-tab is-active" type="button" aria-pressed="true" data-place-scope="all">Todos</button>
+                    <button class="places-view-tab" type="button" aria-pressed="false" data-place-scope="mine">Meus locais</button>
                 </div>
             </div>
             <div class="places-grid" id="placesGrid" aria-live="polite"><p>Carregando locais...</p></div>
@@ -214,6 +215,22 @@ let placesMap = null;
 let pickerMap = null;
 let pickerMarker = null;
 let pendingCoordinateCount = 0;
+let mapRevision = 0;
+const coordinateRequests = new Map();
+const observedMaps = new Set();
+const mapResizeObserver = new ResizeObserver(entries => {
+    for (const entry of entries) {
+        if (!entry.contentRect.width || !entry.contentRect.height) continue;
+        for (const map of observedMaps) {
+            if (map.getContainer() === entry.target) map.invalidateSize({pan: false, debounceMoveend: true});
+        }
+    }
+});
+
+function observeMap(map) {
+    observedMaps.add(map);
+    mapResizeObserver.observe(map.getContainer());
+}
 const placeMarkers = new Map();
 const placesState = {all: [], scope: 'all'};
 
@@ -231,7 +248,11 @@ placeNotice.addEventListener('click', event => { if (event.target === placeNotic
 async function api(url, options) {
     const response = await fetch(url, options);
     const data = await response.json().catch(() => ({ok:false, message:'Resposta inválida.'}));
-    if (!response.ok || !data.ok) throw new Error(data.message || 'Falha na operação.');
+    if (!response.ok || !data.ok) {
+        const error = new Error(data.message || 'Falha na operação.');
+        error.status = response.status;
+        throw error;
+    }
     return data;
 }
 
@@ -267,7 +288,7 @@ function placeCard(local) {
     return `<article class="place-card ui-card" data-place-id="${Number(local.id_local)}">
         <img class="place-card__image" src="${esc(local.imagem_principal)}" alt="Imagem de ${esc(local.nome)}" loading="lazy">
         <div class="place-card__body">
-            <div class="place-card__top"><div><span class="place-type">${esc(local.tipo)}</span><h2>${esc(local.nome)}</h2></div>${badge(local.is_community_user)}</div>
+            <div class="place-card__top"><div><span class="place-type">${esc(local.tipo)}</span><h2>${esc(local.nome)}</h2></div></div>
             <div class="place-rating">${stars(local.nota_media)} <span>${reviewText}</span></div>
             <p class="place-address"><i class="fa-solid fa-location-dot"></i>${esc(local.logradouro)}, ${esc(local.numero)}, ${esc(local.bairro)}, ${esc(local.cidade)} - ${esc(local.uf)}, CEP ${esc(String(local.cep).replace(/(\d{5})(\d{3})/, '$1-$2'))}</p>
             <p class="place-author">Publicado por <a class="place-author-link" href="perfil.php?id=${Number(local.id_usuario_criador)}"><strong>${esc(local.autor)}</strong></a> ${badge(local.is_community_user)}</p>
@@ -310,6 +331,7 @@ function renderPlacesState() {
     placesGrid.innerHTML = places.length ? places.map(placeCard).join('') : '<div class="places-empty ui-card"><i class="fa-solid fa-map-location-dot"></i><h2>Nenhum local encontrado</h2><p>Altere os filtros ou cadastre um novo espaço acessível.</p></div>';
     const popular = popularPlaces();
     popularGrid.innerHTML = popular.length ? popular.map(compactCard).join('') : '<p>Ainda não há locais avaliados.</p>';
+    void syncMapWithState(places);
 }
 
 async function refreshPlacesState() {
@@ -319,7 +341,6 @@ async function refreshPlacesState() {
         const data = await api(API + '?action=list');
         placesState.all = data.locais;
         renderPlacesState();
-        if (placesMap) await syncMapWithState();
     } catch (error) {
         const message = '<div class="ui-alert ui-alert--error">' + esc(error.message) + '</div>';
         placesGrid.innerHTML = message;
@@ -337,14 +358,15 @@ function upsertPlace(local) {
 
 function removePlaceFromState(id) {
     placesState.all = placesState.all.filter(local => Number(local.id_local) !== Number(id));
-    removePlaceMarker(id);
+    coordinateRequests.delete(Number(id));
     renderPlacesState();
-    fitAllPlaceMarkers();
 }
 
 async function detail(id) {
+    const revision = ++detailRevision;
     try {
         const data = await api(API + '?' + new URLSearchParams({action:'detail', id}));
+        if (revision !== detailRevision) return;
         const local = data.local;
         const gallery = JSON.parse(local.galeria || '[]');
         const accessibility = JSON.parse(local.acessibilidades || '[]');
@@ -371,6 +393,7 @@ async function detail(id) {
 }
 
 function clearCoordinates() {
+    locationRevision++;
     latitude.value = '';
     longitude.value = '';
     coordinatesConfirmed.value = '0';
@@ -388,6 +411,7 @@ function setPickedLocation(lat, lng, {focus = true, confirmed = true, label = ''
     if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLng)) return;
     latitude.value = parsedLat.toFixed(7);
     longitude.value = parsedLng.toFixed(7);
+    if (confirmed) { locationRevision++; clearTimeout(addressTimer); }
     coordinatesConfirmed.value = confirmed ? '1' : '0';
     confirmLocation.disabled = confirmed;
     if (!pickerMap) ensurePickerMap();
@@ -400,7 +424,7 @@ function setPickedLocation(lat, lng, {focus = true, confirmed = true, label = ''
             setPickedLocation(position.lat, position.lng, {focus:false, confirmed:true});
         });
     }
-    if (focus) pickerMap.setView([parsedLat, parsedLng], 17, {animate:true});
+    if (focus) pickerMap.setView([parsedLat, parsedLng], precision === 'numero' ? 18 : 17, {animate:true});
     if (confirmed) {
         pickerStatus.textContent = `Ponto confirmado: ${parsedLat.toFixed(6)}, ${parsedLng.toFixed(6)}.`;
     } else {
@@ -416,13 +440,18 @@ function ensurePickerMap() {
     }
     if (!pickerMap) {
         pickerMap = L.map('placePickerMap', {scrollWheelZoom:false}).setView([-14.235, -51.9253], 4);
+        observeMap(pickerMap);
         L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(pickerMap);
         pickerMap.on('click', event => setPickedLocation(event.latlng.lat, event.latlng.lng, {confirmed:true}));
     }
-    setTimeout(() => pickerMap.invalidateSize(), 80);
+    requestAnimationFrame(() => pickerMap.invalidateSize({pan: false}));
 }
 
 function openCreateForm() {
+    editRevision++;
+    locationRevision++;
+    cepRevision++;
+    clearTimeout(addressTimer);
     placeForm.reset();
     idLocal.value = '';
     latitude.value = '';
@@ -447,8 +476,13 @@ function openCreateForm() {
 }
 
 async function openEditForm(id) {
+    const revision = ++editRevision;
+    locationRevision++;
+    cepRevision++;
+    clearTimeout(addressTimer);
     try {
         const data = await api(API + '?' + new URLSearchParams({action:'detail', id, track:'0'}));
+        if (revision !== editRevision) return;
         const local = data.local;
         if (!canManage(local)) throw new Error('Você não tem permissão para editar este local.');
         placeForm.reset();
@@ -486,12 +520,25 @@ async function openEditForm(id) {
     }
 }
 
+let detailRevision = 0;
+let editRevision = 0;
+let locationRevision = 0;
+let cepRevision = 0;
+
 async function locateFormAddress() {
+    const revision = ++locationRevision;
     const formData = new FormData(placeForm);
     formData.set('action', 'preview_geocode');
     formData.set('csrf', CSRF);
     pickerStatus.textContent = 'Localizando endereço...';
-    const data = await api(API, {method:'POST', body:formData});
+    let data;
+    try {
+        data = await api(API, {method:'POST', body:formData});
+    } catch (error) {
+        if (revision !== locationRevision) return null;
+        throw error;
+    }
+    if (revision !== locationRevision || !formModal.classList.contains('is-open')) return null;
     setPickedLocation(data.latitude, data.longitude, {confirmed:false, label:data.label || '', precision:data.precision || ''});
     return data;
 }
@@ -528,7 +575,12 @@ document.addEventListener('click', event => {
     if (editButton) openEditForm(editButton.dataset.editPlace);
     const deleteButton = event.target.closest('[data-delete-place]');
     if (deleteButton) deletePlace(deleteButton.dataset.deletePlace, deleteButton.dataset.placeName || 'este local');
-    if (event.target.closest('[data-close]')) event.target.closest('.place-modal')?.classList.remove('is-open');
+    if (event.target.closest('[data-close]') || event.target.matches('.place-modal.is-open')) {
+        const modal = event.target.closest('.place-modal');
+        if (modal === formModal) { editRevision++; locationRevision++; cepRevision++; clearTimeout(addressTimer); }
+        if (modal === detailModal) detailRevision++;
+        modal?.classList.remove('is-open');
+    }
 });
 
 function closePlaceLightbox() {
@@ -541,7 +593,7 @@ closeLightbox.addEventListener('click', closePlaceLightbox);
 placeLightbox.addEventListener('click', event => { if (event.target === placeLightbox) closePlaceLightbox(); });
 document.addEventListener('keydown', event => { if (event.key === 'Escape' && !placeLightbox.hidden) closePlaceLightbox(); });
 
-if (window.openForm) openForm.addEventListener('click', openCreateForm);
+document.getElementById('openForm')?.addEventListener('click', openCreateForm);
 placeSearch.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(renderPlacesState, 180); });
 placesFilters.addEventListener('submit', event => { event.preventDefault(); renderPlacesState(); });
 typeFilter.addEventListener('change', renderPlacesState);
@@ -551,12 +603,14 @@ document.querySelectorAll('[data-place-scope]').forEach(tab => tab.addEventListe
     document.querySelectorAll('[data-place-scope]').forEach(item => {
         const active = item === tab;
         item.classList.toggle('is-active', active);
-        item.setAttribute('aria-selected', String(active));
+        item.setAttribute('aria-pressed', String(active));
     });
     renderPlacesState();
 }));
 confirmLocation.addEventListener('click', () => {
     if (!latitude.value || !longitude.value) return;
+    locationRevision++;
+    clearTimeout(addressTimer);
     coordinatesConfirmed.value = '1';
     confirmLocation.disabled = true;
     pickerStatus.textContent = `Ponto confirmado: ${Number(latitude.value).toFixed(6)}, ${Number(longitude.value).toFixed(6)}.`;
@@ -572,9 +626,10 @@ function scheduleAddressLocation() {
     }, 650);
 }
 
-['cep','logradouro','numero','bairro','cidade','uf'].forEach(id => document.getElementById(id).addEventListener('input', () => { clearCoordinates(); scheduleAddressLocation(); }));
+['cep','logradouro','numero','bairro','cidade','uf'].forEach(id => document.getElementById(id).addEventListener('input', () => { cepRevision++; clearCoordinates(); scheduleAddressLocation(); }));
 
 cep.addEventListener('blur', async () => {
+    const revision = ++cepRevision;
     const value = cep.value.replace(/\D/g, '');
     if (value.length !== 8) { cepStatus.textContent = 'Informe 8 números.'; return; }
     cepStatus.textContent = 'Consultando CEP...';
@@ -582,6 +637,7 @@ cep.addEventListener('blur', async () => {
         const response = await fetch('https://viacep.com.br/ws/' + value + '/json/');
         if (!response.ok) throw new Error();
         const address = await response.json();
+        if (revision !== cepRevision || !formModal.classList.contains('is-open')) return;
         if (address.erro) throw new Error();
         logradouro.value = address.logradouro || '';
         bairro.value = address.bairro || '';
@@ -589,8 +645,9 @@ cep.addEventListener('blur', async () => {
         uf.value = address.uf || '';
         clearCoordinates();
         cepStatus.textContent = 'Endereço preenchido. Informe o número e localize no mapa.';
-        numero.focus();
+        scheduleAddressLocation();
     } catch (error) {
+        if (revision !== cepRevision || !formModal.classList.contains('is-open')) return;
         cepStatus.textContent = 'CEP não encontrado ou serviço indisponível. Preencha manualmente.';
     }
 });
@@ -641,8 +698,6 @@ placeForm.addEventListener('submit', async event => {
         formStatus.textContent = editing ? 'Salvando alterações...' : 'Publicando local...';
         const data = await api(API, {method:'POST', body:formData});
         upsertPlace(data.local);
-        await addPlaceMarker(data.local);
-        fitAllPlaceMarkers();
         formModal.classList.remove('is-open');
         formStatus.textContent = '';
         showPlaceNotice(data.message, editing ? 'Alterações salvas' : 'Local publicado');
@@ -672,36 +727,50 @@ function compactCard(local) {
     return `<article class="place-card ui-card"><img class="place-card__image" src="${esc(local.imagem_principal)}" alt="Imagem de ${esc(local.nome)}" loading="lazy"><div class="place-card__body"><div class="place-card__top"><h2>${esc(local.nome)}</h2><span class="place-type">${esc(local.tipo)}</span></div><div class="place-rating">${stars(local.nota_media)} <span>${Number(local.nota_media).toFixed(1)}</span></div><p class="place-address"><i class="fa-solid fa-location-dot"></i>${esc(local.bairro)}, ${esc(local.cidade)} - ${esc(local.uf)}</p><button class="ui-button ui-button--secondary place-card__button" type="button" data-detail="${Number(local.id_local)}">Ver detalhes</button></div></article>`;
 }
 
-async function placeCoordinates(local) {
+function placeCoordinates(local) {
+    const id = Number(local.id_local);
     const latitude = Number(local.latitude);
     const longitude = Number(local.longitude);
-    if (Number(local.coordinates_confirmed) && Number.isFinite(latitude) && Number.isFinite(longitude) && (latitude || longitude)) return {latitude, longitude};
+    if (Number(local.coordinates_confirmed) && local.latitude != null && local.longitude != null
+        && Number.isFinite(latitude) && Number.isFinite(longitude)
+        && Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180) {
+        coordinateRequests.delete(id);
+        return Promise.resolve({latitude, longitude});
+    }
+
+    const address = JSON.stringify([local.cep, local.logradouro, local.numero, local.bairro, local.cidade, local.uf]);
+    const previous = coordinateRequests.get(id);
+    if (previous?.address === address) return previous.promise;
+
     const formData = new FormData();
-    formData.append('action', 'geocode');
-    formData.append('csrf', CSRF);
-    formData.append('id', local.id_local);
-    return api(API, {method:'POST', body:formData});
+    formData.set('action', 'geocode');
+    formData.set('csrf', CSRF);
+    formData.set('id', id);
+    const promise = api(API, {method: 'POST', body: formData});
+    coordinateRequests.set(id, {address, promise});
+    void promise.catch(error => {
+        if (error.status !== 409 && coordinateRequests.get(id)?.promise === promise) coordinateRequests.delete(id);
+    });
+    return promise;
 }
 
-async function addPlaceMarker(local, focus = false) {
-    if (!placesMap || !window.L || !local) throw new Error('Mapa indisponível.');
-    const coordinates = await placeCoordinates(local);
+function setPlaceMarker(local, coordinates) {
+    const id = Number(local.id_local);
     const position = [Number(coordinates.latitude), Number(coordinates.longitude)];
-    let marker = placeMarkers.get(Number(local.id_local));
+    if (coordinates.latitude == null || coordinates.longitude == null
+        || position.some(value => !Number.isFinite(value))) throw new Error('Posição indisponível.');
+
+    const marker = placeMarkers.get(id);
     if (marker) {
         marker.setLatLng(position);
         marker.setTooltipContent(esc(local.nome));
-    } else {
-        marker = L.marker(position, {title:local.nome, alt:`Local: ${local.nome}`, riseOnHover:true}).addTo(placesMap);
-        marker.bindTooltip(esc(local.nome), {direction:'top'});
-        marker.on('click', () => detail(local.id_local));
-        placeMarkers.set(Number(local.id_local), marker);
+        return;
     }
-    if (focus) {
-        placesMap.setView(position, 16, {animate:true});
-        marker.openTooltip();
-    }
-    return position;
+
+    const newMarker = L.marker(position, {title: local.nome, alt: `Local: ${local.nome}`, riseOnHover: true}).addTo(placesMap);
+    newMarker.bindTooltip(esc(local.nome), {direction: 'top'});
+    newMarker.on('click', () => detail(id));
+    placeMarkers.set(id, newMarker);
 }
 
 function removePlaceMarker(id) {
@@ -716,7 +785,7 @@ function fitAllPlaceMarkers() {
     const visible = positions.length;
     mapStatus.textContent = pendingCoordinateCount
         ? `${visible} local(is) visível(is). ${pendingCoordinateCount} cadastro(s) antigo(s) precisam ter a posição confirmada na edição.`
-        : `${visible} local(is) visível(is) no mapa.`;
+        : (visible ? `${visible} local(is) visível(is) no mapa.` : 'Nenhum local com posição para estes filtros.');
     if (!positions.length) {
         placesMap.setView([-14.235, -51.9253], 4);
         return;
@@ -725,38 +794,58 @@ function fitAllPlaceMarkers() {
         placesMap.setView(positions[0], 15, {animate:true});
         return;
     }
-    placesMap.fitBounds(L.latLngBounds(positions), {padding:[45,45], maxZoom:15, animate:true});
+    const padding = Math.min(32, Math.floor(Math.min(placesMap.getSize().x, placesMap.getSize().y) / 8));
+    placesMap.fitBounds(L.latLngBounds(positions), {padding:[padding,padding], maxZoom:15, animate:false});
 }
 
 async function initPlacesMap() {
-    if (!window.L) return;
-    placesMap = L.map('placesMap', {scrollWheelZoom:false}).setView([-14.235, -51.9253], 4);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19, attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(placesMap);
+    if (window.L) {
+        placesMap = L.map('placesMap', {scrollWheelZoom: false}).setView([-14.235, -51.9253], 4);
+        observeMap(placesMap);
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        }).addTo(placesMap);
+    } else {
+        document.getElementById('placesMap').hidden = true;
+        mapStatus.textContent = 'Mapa indisponível no momento. Consulte os locais na lista abaixo.';
+    }
+
     await refreshPlacesState();
     const requestedLocal = Number(new URLSearchParams(location.search).get('local') || 0);
     if (requestedLocal > 0) await detail(requestedLocal);
 }
 
-async function syncMapWithState() {
+async function syncMapWithState(locals) {
     if (!placesMap) return;
-    const currentIds = new Set(placesState.all.map(local => Number(local.id_local)));
-    [...placeMarkers.keys()].forEach(id => { if (!currentIds.has(id)) removePlaceMarker(id); });
-    pendingCoordinateCount = 0;
-    for (const local of placesState.all) {
+    const revision = ++mapRevision;
+    const currentIds = new Set(locals.map(local => Number(local.id_local)));
+    for (const id of placeMarkers.keys()) {
+        if (!currentIds.has(id)) removePlaceMarker(id);
+    }
+    let missing = 0;
+    for (const local of locals) {
         try {
-            await addPlaceMarker(local);
+            const coordinates = await placeCoordinates(local);
+            if (revision !== mapRevision) return;
+            setPlaceMarker(local, coordinates);
         } catch (error) {
-            pendingCoordinateCount++;
-            console.warn('Local sem coordenadas:', local.id_local);
+            if (revision !== mapRevision) return;
+            removePlaceMarker(local.id_local);
+            missing++;
         }
     }
+    if (revision !== mapRevision) return;
+    pendingCoordinateCount = missing;
     fitAllPlaceMarkers();
 }
 
 initPlacesMap();
 </script>
-<script src="../static/js/report-modal.js?v=70"></script>
+<script src="../static/js/report-modal.js?v=71"></script>
 <script>window.LibrasHubReports.init({api:'ajax/social_api.php',csrf:REPORT_CSRF});</script>
-<script src="../static/js/acessibility.js?v=67" defer></script>
+<script src="../static/js/acessibility.js?v=82" defer></script>
+<script src="../static/js/accessible-dialogs.js?v=2" defer></script>
+<?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>
 </html>
