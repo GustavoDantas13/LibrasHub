@@ -134,3 +134,61 @@ html[data-theme="dark"] .social-layout,html[data-theme="dark"] .social-toolbar,h
 
 .member-profile-link{color:var(--ui-text);text-decoration:none}.member-profile-link:hover,.member-profile-link:focus-visible{color:var(--ui-brand);text-decoration:underline;text-underline-offset:3px}
 .community-comment .comment-avatar{display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;overflow:hidden;border:1px solid var(--ui-border);border-radius:50%;background:linear-gradient(135deg,var(--ui-brand),var(--ui-accent));color:#fff;font-size:.72rem;font-weight:900}.community-comment .comment-avatar img{width:100%;height:100%;object-fit:cover}.community-comment header>span:not(.comment-avatar){flex:1}
+
+/* Comunidades: o documento rola no celular, inclusive com teclado aberto. */
+@media (max-width: 700px) {
+    body.social-chat-page.community-is-open .content {
+        height: auto !important;
+        min-height: 100dvh;
+        overflow: visible;
+    }
+
+    body.community-is-open .social-layout.has-conversation {
+        grid-template-columns: minmax(0, 1fr);
+        height: auto;
+        overflow: visible;
+    }
+
+    body.community-is-open :is(.social-main, .social-content, .community-view.is-active) {
+        width: 100%;
+        height: auto;
+        min-width: 0;
+        overflow: visible;
+    }
+
+    body.community-is-open .community-view .community-stream {
+        max-height: none;
+        overflow: visible !important;
+        scrollbar-gutter: auto;
+        padding: .65rem;
+    }
+
+    .community-is-open :is(.social-toolbar, .community-hero__actions, .community-post-actions, .post-composer__actions, .member-actions) {
+        flex-wrap: wrap;
+        gap: .5rem;
+    }
+
+    .community-is-open :is(.social-toolbar__title, .community-hero__identity > div, .community-feed-post, .community-member) {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .community-is-open :is(.community-hero__actions .ui-button, .community-member .member-action) {
+        min-width: 0;
+        min-height: 44px;
+        white-space: normal;
+    }
+
+    .community-is-open :is(.community-media, .community-stream textarea, .community-stream input, .social-dialog__card) {
+        max-width: 100%;
+    }
+
+    .community-is-open :is(.community-comments, .community-comment) {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .community-is-open .community-comment .community-comment {
+        margin-inline-start: 0;
+    }
+}

@@ -1,208 +1,83 @@
 <?php
+require_once __DIR__ . '/configs/config.php';
 
-session_start();
+if (!empty($_SESSION['usuario_id'])) {
+    header('Location: home.php', true, 303);
+    exit;
+}
 
-require_once "configs/config.php";
+$erro = '';
+$TIPOS_PERMITIDOS = ['Usuário Comum', 'Usuário Comunitário'];
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $name = trim(authPostString('nome'));
+    $email = authNormalizeEmail(authPostString('email'));
+    $type = authPostString('tipo_usuario');
+    $password = authPostString('senha');
+    $confirmation = authPostString('confirmar_senha');
 
-$erro = "";
-$sucesso = "";
-
-
-$TIPOS_PERMITIDOS = [
-    "Usuário Comum",
-    "Usuário Comunitário"
-];
-
-
-if (
-    $_SERVER["REQUEST_METHOD"] === "POST"
-) {
-
-    $nome = trim(
-        $_POST["nome"]
-        ?? ""
-    );
-
-    $email = authNormalizeEmail((string) (
-        $_POST["email"]
-        ?? ""
-    ));
-
-    $tipoUsuario = trim(
-        $_POST["tipo_usuario"]
-        ?? "Usuário Comum"
-    );
-
-    $senha =
-        $_POST["senha"]
-        ?? "";
-
-    $confirmarSenha =
-        $_POST["confirmar_senha"]
-        ?? "";
-
-
-    if (
-        $nome === "" ||
-        $email === "" ||
-        $senha === "" ||
-        $confirmarSenha === ""
-    ) {
-
-        $erro =
-            "Preencha todos os campos obrigatórios.";
-
-    } elseif (
-        mb_strlen($nome) < 2
-    ) {
-
-        $erro =
-            "Informe um nome válido.";
-
-    } elseif (
-        !filter_var(
-            $email,
-            FILTER_VALIDATE_EMAIL
-        )
-    ) {
-
-        $erro =
-            "Informe um email válido.";
-
-    } elseif (
-        !in_array(
-            $tipoUsuario,
-            $TIPOS_PERMITIDOS,
-            true
-        )
-    ) {
-
-        $erro =
-            "Tipo de usuário inválido.";
-
-    } elseif (
-        strlen($senha) < 6
-    ) {
-
-        $erro =
-            "A senha deve possuir pelo menos 6 caracteres.";
-
-    } elseif (
-        $senha !==
-        $confirmarSenha
-    ) {
-
-        $erro =
-            "As senhas não coincidem.";
-
+    if (!authValidForm()) {
+        $erro = 'O formulário expirou. Tente cadastrar novamente.';
+    } elseif (mb_strlen($name) < 2 || mb_strlen($name) > 120) {
+        $erro = 'Informe um nome entre 2 e 120 caracteres.';
+    } elseif (strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $erro = 'Informe um e-mail válido.';
+    } elseif (!in_array($type, $TIPOS_PERMITIDOS, true)) {
+        $erro = 'Selecione um tipo de usuário válido.';
+    } elseif (mb_strlen($password) < 6 || strlen($password) > 72 || str_contains($password, chr(0))) {
+        $erro = 'Use pelo menos 6 caracteres e no máximo 72 bytes na senha.';
+    } elseif ($password !== $confirmation) {
+        $erro = 'As senhas não coincidem.';
     } else {
-
         try {
-
-            $stmt = $pdo->prepare("
-                SELECT
-                    id_usuario
-                FROM usuario
-                WHERE LOWER(TRIM(email_usuario)) = ?
-                LIMIT 1
-            ");
-
-            $stmt->execute([
-                $email
-            ]);
-
-
-            if (
-                $stmt->fetchColumn()
-            ) {
-
-                $erro =
-                    "Já existe uma conta cadastrada com este email.";
-
+            $exists = $pdo->prepare('SELECT id_usuario FROM usuario WHERE LOWER(TRIM(email_usuario)) = ? LIMIT 1');
+            $exists->execute([$email]);
+            if ($exists->fetchColumn()) {
+                $erro = 'Já existe uma conta cadastrada com este e-mail.';
             } else {
+                $hash = password_hash($password, PASSWORD_DEFAULT);
+                $columns = $pdo->query('SHOW COLUMNS FROM usuario')->fetchAll(PDO::FETCH_COLUMN);
+                $pdo->beginTransaction();
 
-                $senhaHash =
-                    password_hash(
-                        $senha,
-                        PASSWORD_DEFAULT
-                    );
-
-
-                if (
-                    $senhaHash === false
-                ) {
-
-                    $erro =
-                        "Não foi possível processar a senha.";
-
-                } else {
-
-                    $stmt = $pdo->prepare("
-                        INSERT INTO usuario (
-                            nm_usuario,
-                            email_usuario,
-                            senha_usuario,
-                            tp_usuario
-                        )
-                        VALUES (
-                            ?,
-                            ?,
-                            ?,
-                            ?
-                        )
-                    ");
-
-
-                    $stmt->execute([
-                        $nome,
-                        $email,
-                        $senhaHash,
-                        $tipoUsuario
-                    ]);
-
-                    $novoUsuarioId = (int) $pdo->lastInsertId();
-                    $handleDisponivel = $pdo->query("SHOW COLUMNS FROM usuario LIKE 'social_handle'")->fetch();
-                    if ($handleDisponivel) {
-                        $stmtHandle = $pdo->prepare("UPDATE usuario SET social_handle = ? WHERE id_usuario = ?");
-                        $stmtHandle->execute([
-                            "u" . $novoUsuarioId,
-                            $novoUsuarioId
-                        ]);
-                    }
-
-
-                    $sucesso =
-                        "Conta criada com sucesso. "
-                        . "Você já pode entrar no sistema.";
-
-
-                    $_POST = [];
+                // Preserve o perfil comunitário em bases web e nas que já usam o Selo.
+                $hasCommunityFlag = in_array('is_community_user', $columns, true);
+                $sql = 'INSERT INTO usuario (nm_usuario, email_usuario, senha_usuario, tp_usuario'
+                    . ($hasCommunityFlag ? ', is_community_user) VALUES (?, ?, ?, ?, ?)' : ') VALUES (?, ?, ?, ?)');
+                $values = [$name, $email, $hash, $type];
+                if ($hasCommunityFlag) {
+                    $values[] = (int) ($type === 'Usuário Comunitário');
                 }
+
+                $pdo->prepare($sql)->execute($values);
+                $userId = (int) $pdo->lastInsertId();
+                if (in_array('social_handle', $columns, true)) {
+                    $pdo->prepare('UPDATE usuario SET social_handle = ? WHERE id_usuario = ?')
+                        ->execute(['u' . $userId, $userId]);
+                }
+                $pdo->commit();
+
+                authEstablishSession([
+                    'id_usuario' => $userId, 'nm_usuario' => $name,
+                    'email_usuario' => $email, 'tp_usuario' => $type,
+                ]);
+                header('Location: home.php', true, 303);
+                exit;
             }
-
-
-        } catch (
-            PDOException $e
-        ) {
-
-            if (
-                $e->getCode() === "23000"
-            ) {
-
-                $erro =
-                    "Este email já está cadastrado.";
-
-            } else {
-
-                $erro =
-                    "Não foi possível criar a conta. "
-                    . "Tente novamente.";
+        } catch (Throwable $error) {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
+            $duplicate = $error instanceof PDOException && (int) ($error->errorInfo[1] ?? 0) === 1062;
+            $erro = $duplicate
+                ? 'Já existe uma conta cadastrada com este e-mail.'
+                : 'Não foi possível concluir o cadastro agora. Tente novamente ou entre se a conta já tiver sido criada.';
+            if (!$duplicate) {
+                error_log('LibrasHub: falha no cadastro: ' . $error->getCode());
+                http_response_code(503);
             }
         }
     }
 }
-
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -420,7 +295,7 @@ if (
 
         <?php if ($erro): ?>
 
-            <div class="alert alert-error">
+            <div class="alert alert-error" role="alert">
 
                 <span aria-hidden="true">
                     <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
@@ -441,33 +316,12 @@ if (
         <?php endif; ?>
 
 
-        <?php if ($sucesso): ?>
-
-            <div class="alert alert-success">
-
-                <span aria-hidden="true">
-                    <i class="fa-solid fa-check" aria-hidden="true"></i>
-                </span>
-
-                <span>
-
-                    <?= htmlspecialchars(
-                        $sucesso,
-                        ENT_QUOTES,
-                        "UTF-8"
-                    ) ?>
-
-                </span>
-
-            </div>
-
-        <?php endif; ?>
-
-
         <form
             method="POST"
             action="cadastro.php"
         >
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars(authFormToken(), ENT_QUOTES, 'UTF-8') ?>">
+
 
 
             <div class="field">
@@ -479,11 +333,11 @@ if (
                 <input
                     type="text"
                     id="nome"
-                    name="nome"
+                    name="nome" minlength="2" maxlength="120"
                     placeholder="Seu nome"
                     autocomplete="name"
                     value="<?= htmlspecialchars(
-                        $_POST["nome"]
+                        authPostString("nome")
                         ?? "",
                         ENT_QUOTES,
                         "UTF-8"
@@ -503,11 +357,11 @@ if (
                 <input
                     type="email"
                     id="email"
-                    name="email"
+                    name="email" maxlength="255"
                     placeholder="seuemail@exemplo.com"
                     autocomplete="email"
                     value="<?= htmlspecialchars(
-                        $_POST["email"]
+                        authPostString("email")
                         ?? "",
                         ENT_QUOTES,
                         "UTF-8"
@@ -542,7 +396,7 @@ if (
                                 "UTF-8"
                             ) ?>"
                             <?= (
-                                ($_POST["tipo_usuario"] ?? "Usuário Comum")
+                                (authPostString("tipo_usuario") ?: "Usuário Comum")
                                 ===
                                 $tipo
                             )
@@ -579,7 +433,7 @@ if (
                     placeholder="••••••••"
                     autocomplete="new-password"
                     required
-                    minlength="6"
+                    minlength="6" maxlength="72"
                 >
 
             </div>
@@ -598,7 +452,7 @@ if (
                     placeholder="••••••••"
                     autocomplete="new-password"
                     required
-                    minlength="6"
+                    minlength="6" maxlength="72"
                 >
 
             </div>
@@ -634,6 +488,20 @@ if (
 </div>
 
 
+<script>
+    const password = document.getElementById('senha');
+    const confirmation = document.getElementById('confirmar_senha');
+
+    const validatePasswords = () => {
+        password.setCustomValidity(new TextEncoder().encode(password.value).length > 72
+            ? 'Use uma senha de até 72 bytes.' : '');
+        confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value
+            ? 'As senhas não coincidem.' : '');
+    };
+
+    password.addEventListener('input', validatePasswords);
+    confirmation.addEventListener('input', validatePasswords);
+</script>
 <script src="../static/js/password-toggle.js?v=1" defer></script>
 <script src="../static/js/acessibility.js?v=82" defer></script>
 <script src="../static/js/i18n.js" defer></script>

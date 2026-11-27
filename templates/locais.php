@@ -292,7 +292,7 @@ function placeCard(local) {
             <div class="place-rating">${stars(local.nota_media)} <span>${reviewText}</span></div>
             <p class="place-address"><i class="fa-solid fa-location-dot"></i>${esc(local.logradouro)}, ${esc(local.numero)}, ${esc(local.bairro)}, ${esc(local.cidade)} - ${esc(local.uf)}, CEP ${esc(String(local.cep).replace(/(\d{5})(\d{3})/, '$1-$2'))}</p>
             <p class="place-author">Publicado por <a class="place-author-link" href="perfil.php?id=${Number(local.id_usuario_criador)}"><strong>${esc(local.autor)}</strong></a> ${badge(local.is_community_user)}</p>
-            <div class="place-card__actions"><button class="ui-button ui-button--secondary" type="button" data-detail="${Number(local.id_local)}">Ver detalhes</button>${canManage(local) ? managementActions(local, true) : reportPlaceAction(local)}</div>
+            <div class="place-card__actions"><button class="ui-button ui-button--secondary" type="button" data-detail="${Number(local.id_local)}">Ver detalhes</button>${managementActions(local, true)}${reportPlaceAction(local)}</div>
         </div>
     </article>`;
 }
@@ -370,13 +370,14 @@ async function detail(id) {
         const local = data.local;
         const gallery = JSON.parse(local.galeria || '[]');
         const accessibility = JSON.parse(local.acessibilidades || '[]');
+        const placeActions = managementActions(local, true) + reportPlaceAction(local);
         const address = [local.logradouro, local.numero, local.complemento, local.bairro, local.cidade, local.uf, local.cep].filter(Boolean).join(', ');
         const maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address);
         detailContent.innerHTML = `<header class="place-modal__header">
             <div><span class="place-type">${esc(local.tipo)}</span><h2 id="detailTitle">${esc(local.nome)}</h2><p>Publicado por <a class="place-author-link" href="perfil.php?id=${Number(local.id_usuario_criador)}">${esc(local.autor)}</a> ${badge(local.is_community_user)}</p></div>
             <button class="place-modal__close" type="button" data-close aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
         </header>
-        ${canManage(local) ? managementActions(local) : `<div class="place-card__actions">${reportPlaceAction(local)}</div>`}
+        ${placeActions ? `<div class="place-card__actions">${placeActions}</div>` : ''}
         <div class="place-gallery">${gallery.map((image, index) => `<button class="place-gallery__button" type="button" data-lightbox-image="${esc(image)}" data-lightbox-alt="${esc(local.nome)}, imagem ${index + 1}" aria-label="Ampliar imagem ${index + 1} de ${esc(local.nome)}"><img src="${esc(image)}" alt="${esc(local.nome)}, imagem ${index + 1}"></button>`).join('')}</div>
         <div class="place-details-grid">
             <div><h3>Sobre</h3><p>${esc(local.descricao)}</p><h3>Acessibilidade</h3><div class="accessibility-tags">${accessibility.map(item => `<span class="accessibility-tag">${esc(labels[item] || item)}</span>`).join('') || '<span>Não informado</span>'}</div></div>
@@ -842,7 +843,7 @@ async function syncMapWithState(locals) {
 
 initPlacesMap();
 </script>
-<script src="../static/js/report-modal.js?v=71"></script>
+<script src="../static/js/report-modal.js?v=83"></script>
 <script>window.LibrasHubReports.init({api:'ajax/social_api.php',csrf:REPORT_CSRF});</script>
 <script src="../static/js/acessibility.js?v=82" defer></script>
 <script src="../static/js/accessible-dialogs.js?v=2" defer></script>

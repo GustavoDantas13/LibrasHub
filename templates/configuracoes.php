@@ -42,13 +42,7 @@ if (!$usuarioAtual) {
 $_SESSION["usuario_tipo"] =
     $usuarioAtual["tp_usuario"];
 
-$ehAdmin =
-    strcasecmp(
-        trim(
-            $usuarioAtual["tp_usuario"]
-        ),
-        "Administrador"
-    ) === 0;
+
 
 $erro = "";
 $sucesso = "";
@@ -651,13 +645,6 @@ body{
             </select>
         </div>
     </section>
-
-    <?php if ($ehAdmin): ?>
-        <section class="panel settings-section account-actions" aria-label="Administração e moderação">
-            <a class="account-action" href="admin.php"><span><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><strong>Administração</strong></span></a>
-            <a class="account-action" href="denuncias.php"><span><i class="fa-solid fa-flag" aria-hidden="true"></i><strong>Denúncias</strong></span></a>
-        </section>
-    <?php endif; ?>
 
     <section class="panel settings-section account-actions" aria-labelledby="accountActionsTitle">
         <div class="section-title" id="accountActionsTitle"><i class="fa-solid fa-user-gear" aria-hidden="true"></i> Conta</div>

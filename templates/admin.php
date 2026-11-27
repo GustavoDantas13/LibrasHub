@@ -1,7 +1,4 @@
-
 <?php
-
-session_start();
 
 require_once "configs/api.php";
 require_once "configs/config.php";
@@ -54,6 +51,10 @@ $ehAdmin =
     mb_strtolower(
         trim($usuario["tp_usuario"])
     ) === "administrador";
+
+if (!$ehAdmin) {
+    http_response_code(403);
+}
 
 
 $TIPOS_VALIDOS = [
@@ -1860,56 +1861,14 @@ if ($ehAdmin) {
             );
 
 
-    /* Comunidades */
-
-    $totalComunidades =
-        (int) $pdo
-            ->query("
-                SELECT COUNT(*)
-                FROM social_comunidades
-            ")
-            ->fetchColumn();
-
-
-    $comunidadesLista =
-        $pdo
-            ->query("
-                SELECT
-                    c.id_comunidade,
-                    c.id_criador AS id_usuario,
-                    c.nome AS nm_comunidade,
-                    c.descricao AS ds_comunidade,
-                    c.criado_em AS dt_criacao,
-
-                    u.nm_usuario
-                        AS criador,
-
-                    (
-                        SELECT COUNT(*)
-
-                        FROM social_comunidade_membros uc
-
-                        WHERE
-                            uc.id_comunidade =
-                            c.id_comunidade
-                            AND uc.status = 'ativo'
-                    )
-                        AS total_membros
-
-                FROM social_comunidades c
-
-                INNER JOIN usuario u
-                    ON
-                    u.id_usuario =
-                    c.id_criador
-
-                ORDER BY
-                    c.criado_em DESC
-            ")
-            ->fetchAll(
-                PDO::FETCH_ASSOC
-            );
-
+    /* Administrador vê todas as comunidades, mesmo sem participar. */
+    $comunidadesLista = $pdo->query("SELECT c.id_comunidade, c.id_criador AS id_usuario,
+        c.nome AS nm_comunidade,c.descricao AS ds_comunidade,c.criado_em AS dt_criacao,
+        u.nm_usuario AS criador,
+        (SELECT COUNT(*) FROM social_comunidade_membros m WHERE m.id_comunidade=c.id_comunidade AND m.status='ativo') AS total_membros
+        FROM social_comunidades c JOIN usuario u ON u.id_usuario=c.id_criador
+        ORDER BY c.criado_em DESC")->fetchAll(PDO::FETCH_ASSOC);
+    $totalComunidades = count($comunidadesLista);
 
     foreach (
         $comunidadesLista
@@ -4536,7 +4495,9 @@ $inicial =
 
 
 
-                    <div class="community-list">
+                    <div class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input type="search" id="buscaComunidades" placeholder="Pesquisar comunidades pelo nome ou criador" aria-label="Pesquisar comunidades" autocomplete="off"></div>
+                    <p class="admin-community-status" id="adminCommunityStatus" role="status"></p>
+                    <div class="community-list" id="adminCommunityList">
 
 
                         <?php foreach (
@@ -4545,7 +4506,7 @@ $inicial =
                         ): ?>
 
 
-                            <article class="community-card">
+                            <article class="community-card" data-community-search="<?= htmlspecialchars(mb_strtolower($comunidade["nm_comunidade"]." ".$comunidade["criador"]), ENT_QUOTES, "UTF-8") ?>">
 
 
                                 <div class="community-card-header">
@@ -4620,6 +4581,7 @@ $inicial =
 
 
 
+                                <button type="button" class="ui-button ui-button--secondary admin-delete-community" data-community-id="<?= (int)$comunidade['id_comunidade'] ?>" data-community-name="<?= htmlspecialchars($comunidade['nm_comunidade'],ENT_QUOTES,'UTF-8') ?>" style="margin-top:.75rem;margin-bottom:1.25rem;color:#b91c1c;border-color:currentColor"><i class="fa-solid fa-trash-can"></i> Excluir comunidade</button>
                                 <div class="community-meta">
 
                                     Criada em
@@ -4644,9 +4606,7 @@ $inicial =
 
 
                 </div>
-
-
-            </section>
+</section>
 
 
             <section class="admin-tab" id="tab-denuncias">
@@ -4655,7 +4615,7 @@ $inicial =
                         <div>
                             <span class="ui-eyebrow"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Moderação</span>
                             <h2>Denúncias recebidas</h2>
-                            <p>Analise denúncias de usuários, comunidades, publicações e comentários.</p>
+                            <p>Analise denúncias de usuários, comunidades, publicações, comentários e locais.</p>
                         </div>
                         <button class="btn-secondary" type="button" data-report-refresh><i class="fa-solid fa-rotate" aria-hidden="true"></i> Atualizar</button>
                     </header>
@@ -4681,7 +4641,7 @@ $inicial =
 
     <?php if ($ehAdmin): ?>
 
-        <script src="../static/js/admin-reports.js?v=72" defer></script>
+        <script src="../static/js/admin-reports.js?v=73" defer></script>
 
         <script>
         const translatorAdminFetch = (url, options = {}) => {
@@ -8383,6 +8343,29 @@ $inicial =
 
 <script src="../static/js/acessibility.js?v=82" defer></script>
 <?php require __DIR__ . '/partials/hand-talk.php'; ?>
+<script>
+(() => {
+const api='ajax/social_api.php',csrf=<?= json_encode($_SESSION['social_csrf'] ?? '') ?>;
+const findInput=document.getElementById('buscaComunidades'),list=document.getElementById('adminCommunityList');
+if(findInput&&list)findInput.addEventListener('input',()=>{
+  const query=findInput.value.trim().toLocaleLowerCase('pt-BR');
+  list.querySelectorAll('[data-community-search]').forEach(card=>{card.hidden=!card.dataset.communitySearch.includes(query)});
+});
+async function deleteRecord(type,id){
+  const response=await fetch(api+'?action=admin_delete_content',{method:'POST',headers:{'Content-Type':'application/json'},credentials:'same-origin',body:JSON.stringify({csrf,type,id})});
+  const result=await response.json();if(!response.ok||!result.ok)throw new Error(result.message||'Não foi possível excluir o registro.');return result;
+}
+list?.addEventListener('click',async e=>{
+  const button=e.target.closest('.admin-delete-community');if(!button)return;
+  const id=Number(button.dataset.communityId),name=button.dataset.communityName;
+  if(!confirm('Excluir permanentemente a comunidade "'+name+'" e todas as suas publicações?'))return;
+  button.disabled=true;
+  try{await deleteRecord('community',id);button.closest('.community-card')?.remove();document.getElementById('adminCommunityStatus').textContent='Comunidade excluída.'}
+  catch(error){document.getElementById('adminCommunityStatus').textContent=error.message;button.disabled=false;}
+});
+
+})();
+</script>
 </body>
 
 </html>

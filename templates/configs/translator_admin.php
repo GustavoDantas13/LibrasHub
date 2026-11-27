@@ -26,31 +26,102 @@ function translatorAdmin(PDO $pdo, string $method = 'POST'): int
     return $id;
 }
 
-/** O cancelamento de dataset observado no PHP chama um cancelamento global no Python. */
+/**
+ * Reserva temporaria compartilhada entre requisicoes PHP.
+ * Os gestos finalizados continuam registrados exclusivamente em `gesto`.
+ * O arquivo fica no diretorio temporario do servidor, fora da pasta publica.
+ * Nao remova o arquivo em uso: flock deve permanecer no mesmo inode.
+ */
+function translatorDatasetFile(): string
+{
+    $projeto = realpath(dirname(__DIR__, 2)) ?: dirname(__DIR__, 2);
+    return rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR)
+        . DIRECTORY_SEPARATOR . 'librashub_dataset_' . hash('sha256', $projeto) . '.lock';
+}
+
+/** Executa uma transacao curta com bloqueio exclusivo entre processos. */
+function translatorDatasetLocked(callable $callback): mixed
+{
+    $path = translatorDatasetFile();
+    $handle = @fopen($path, 'c+b');
+    if ($handle === false) {
+        error_log('Tradutor: nao foi possivel abrir controle: ' . $path);
+        apiReply(503, ['message' => 'Controle de operacoes do tradutor indisponivel (arquivo temporario).']);
+    }
+
+    try {
+        if (!flock($handle, LOCK_EX)) {
+            apiReply(503, ['message' => 'Nao foi possivel bloquear o controle de operacoes do tradutor.']);
+        }
+        rewind($handle);
+        $raw = stream_get_contents($handle);
+        $row = is_string($raw) && $raw !== '' ? json_decode($raw, true) : null;
+        if (!is_array($row)) $row = null;
+
+        // Reservas abandonadas expiram. O prazo pode ser ajustado se um dataset
+        // exigir mais de 12 horas entre o primeiro upload e a finalizacao.
+        if ($row && (time() - (int)($row['atualizado_em'] ?? 0) > 12 * 3600)) {
+            $row = null;
+        }
+
+        [$result, $newRow] = $callback($row);
+        $encoded = $newRow === null ? '' : json_encode($newRow, JSON_UNESCAPED_UNICODE);
+        if ($encoded === false || !rewind($handle) || !ftruncate($handle, 0)
+            || fwrite($handle, $encoded) !== strlen($encoded) || !fflush($handle)) {
+            apiReply(503, ['message' => 'Nao foi possivel gravar o controle temporario do tradutor.']);
+        }
+        return $result;
+    } finally {
+        @flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+}
+
+/**
+ * Evita dois administradores/sessoes processando o mesmo diretorio global
+ * `libraas`, sem depender de uma tabela SQL adicional.
+ */
 function translatorDataset(PDO $pdo, int $owner, ?string $name, bool $reserve = false): void
 {
-    try {
-        if ($reserve && $name !== null) {
-            $statement = $pdo->prepare(
-                'INSERT INTO translator_dataset_lease (slot, id_usuario, dataset)
-                 VALUES (1, ?, ?) ON DUPLICATE KEY UPDATE slot = 1'
-            );
-            $statement->execute([$owner, $name]);
+    $session = session_id();
+    if ($session === '') {
+        apiReply(401, ['message' => 'Sessao administrativa nao disponivel.']);
+    }
+
+    translatorDatasetLocked(static function (?array $row) use ($owner, $session, $name, $reserve): array {
+        if ($row === null) {
+            if (!$reserve || $name === null || $name === '') {
+                apiReply(409, ['message' => 'Nao existe processamento de dataset ativo nesta sessao.']);
+            }
+            $row = [
+                'id_usuario' => $owner,
+                'sessao' => hash('sha256', $session),
+                'dataset' => $name,
+                'atualizado_em' => time(),
+            ];
+        } else {
+            $sameOwner = (int)($row['id_usuario'] ?? 0) === $owner;
+            $sameSession = hash_equals((string)($row['sessao'] ?? ''), hash('sha256', $session));
+            $sameDataset = $name === null || (string)($row['dataset'] ?? '') === $name;
+            if (!$sameOwner || !$sameSession || !$sameDataset) {
+                apiReply(409, ['message' => 'Ja existe uma operacao de dataset ativa ou ela pertence a outra sessao.']);
+            }
+            $row['atualizado_em'] = time();
         }
-        $row = $pdo->query('SELECT id_usuario, dataset FROM translator_dataset_lease WHERE slot = 1')->fetch();
-    } catch (PDOException $error) {
-        error_log($error->getMessage());
-        apiReply(503, ['message' => 'Controle de operações do tradutor indisponível.']);
-    }
-    if (!$row || (int) $row['id_usuario'] !== $owner || ($name !== null && $row['dataset'] !== $name)) {
-        apiReply(409, ['message' => 'Esta operação não pertence ao seu processamento de dataset ativo.']);
-    }
+        return [null, $row];
+    });
 }
 
 function translatorDatasetRelease(PDO $pdo, int $owner): void
 {
-    $statement = $pdo->prepare('DELETE FROM translator_dataset_lease WHERE slot = 1 AND id_usuario = ?');
-    $statement->execute([$owner]);
+    $session = session_id();
+    translatorDatasetLocked(static function (?array $row) use ($owner, $session): array {
+        if ($row !== null && (int)($row['id_usuario'] ?? 0) === $owner
+            && $session !== '' && hash_equals((string)($row['sessao'] ?? ''), hash('sha256', $session))) {
+            return [null, null];
+        }
+        return [null, $row];
+    });
 }
 
 function translatorCheckJob(mixed $job): string

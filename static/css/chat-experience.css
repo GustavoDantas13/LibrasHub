@@ -1,0 +1,145 @@
+.community-list-heading {
+    margin: .85rem .9rem .45rem;
+    color: var(--ui-text);
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+}
+
+.private-chat-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .45rem;
+    max-inline-size: 100%;
+}
+
+.private-chat-actions[hidden],
+.private-chat-actions > [hidden] { display: none !important; }
+
+.chat-view .message {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+}
+
+.chat-view .message .chat-attachment {
+    display: block;
+    inline-size: auto;
+    block-size: auto;
+    max-inline-size: min(100%, 18rem);
+    max-block-size: 16rem;
+    object-fit: contain;
+    align-self: flex-start;
+    margin: .35rem 0;
+}
+
+.chat-view .message.is-sticker .chat-attachment {
+    max-inline-size: min(100%, 8rem);
+    max-block-size: 8rem;
+    border-radius: 0;
+}
+
+.chat-view .message.is-mine .chat-attachment { margin-inline-start: auto; }
+
+.chat-view .messages,
+.chat-wallpaper-sample {
+    --wallpaper-ink: color-mix(in srgb, var(--ui-brand) 13%, transparent);
+    --wallpaper-base: var(--ui-surface-soft);
+}
+
+[data-wallpaper="ondas"] {
+    background: repeating-linear-gradient(-25deg, transparent 0 18px, var(--wallpaper-ink) 18px 22px) var(--wallpaper-base) !important;
+}
+
+[data-wallpaper="geometrico"] {
+    background: repeating-conic-gradient(from 45deg, var(--wallpaper-ink) 0% 25%, transparent 0% 50%) 0 0 / 28px 28px var(--wallpaper-base) !important;
+}
+
+[data-wallpaper="pontos"] {
+    background: radial-gradient(circle, var(--wallpaper-ink) 2px, transparent 2.5px) 0 0 / 18px 18px var(--wallpaper-base) !important;
+}
+
+.high-contrast .chat-view .messages { background: #000 !important; }
+
+.chat-wallpaper-dialog {
+    width: min(30rem, calc(100% - 2rem));
+    max-height: calc(100dvh - 2rem);
+    overflow: auto;
+    color: var(--ui-text);
+    background: var(--ui-surface);
+    padding: 1rem;
+}
+
+.chat-wallpaper-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+
+.chat-wallpaper-dialog form { display: grid; gap: .7rem; }
+.chat-wallpaper-dialog h2 { margin: 0; }
+.chat-wallpaper-dialog select {
+    width: 100%;
+    min-height: 44px;
+    color: var(--ui-text);
+    background: var(--ui-field-bg);
+}
+
+.chat-wallpaper-sample {
+    min-block-size: 5rem;
+    border: 1px solid var(--ui-border);
+    border-radius: .7rem;
+    background: var(--wallpaper-base);
+}
+
+.wallpaper-dialog-actions {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+@media (max-width: 900px) {
+    body.social-chat-page .sidebar-toggle { position: fixed; }
+
+    /* Faixa do menu fora da região rolável, incluindo a área segura do aparelho. */
+    body.social-chat-page .content::before {
+        content: "";
+        position: fixed;
+        inset: 0 0 auto;
+        height: var(--layout-menu-clearance);
+        background: var(--ui-surface);
+        border-block-end: 1px solid var(--ui-border);
+        pointer-events: none;
+        z-index: 20;
+    }
+
+    .social-chat-page .social-toolbar { flex-wrap: wrap; }
+}
+
+@media (max-width: 700px) {
+    body.social-chat-page:has(.unified-sidebar) main.content {
+        height: 100dvh !important;
+        min-height: 0 !important;
+        overflow: hidden;
+    }
+
+    body.social-chat-page.community-is-open .social-layout.has-conversation {
+        height: 100%;
+        overflow: hidden;
+    }
+
+    body.social-chat-page.community-is-open :is(.social-main, .social-content, .community-view.is-active) {
+        min-height: 0;
+        overflow: hidden;
+    }
+
+    body.social-chat-page.community-is-open .community-view.is-active {
+        flex: 1 1 0;
+    }
+
+    body.social-chat-page.community-is-open .community-view .community-stream {
+        flex: 1 1 0;
+        min-height: 0;
+        max-height: 100%;
+        overflow: auto !important;
+        overscroll-behavior-y: contain;
+    }
+
+    .private-chat-actions { width: 100%; }
+    .private-chat-actions .ui-button { flex: 1 1 auto; min-width: 0; }
+}

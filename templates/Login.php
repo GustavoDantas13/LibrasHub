@@ -1,183 +1,58 @@
 <?php
+require_once __DIR__ . '/configs/config.php';
 
-session_start();
-
-require_once "configs/config.php";
-
-
-$erro = "";
-
-
-/* Páginas permitidas para redirecionamento */
-
-$paginasPermitidas = [
-    "home.php",
-    "comunidade.php",
-    "locais.php",
-    "social.php",
-    "chats.php",
-    "leitor.php",
-    "upload.php",
-    "historico.php",
-    "ajuda.php",
-    "usuario.php",
-    "perfil.php",
-    "configuracoes.php",
-    "admin.php"
+$erro = '';
+$allowedPages = [
+    'home.php', 'comunidade.php', 'locais.php', 'social.php', 'chats.php',
+    'leitor.php', 'upload.php', 'historico.php', 'ajuda.php', 'usuario.php',
+    'perfil.php', 'configuracoes.php', 'admin.php', 'denuncias.php',
 ];
+$requestedPage = $_POST['redirect'] ?? $_GET['redirect'] ?? '';
+$redirect = in_array($requestedPage, $allowedPages, true) ? $requestedPage : 'home.php';
 
-
-/* Destino após o login */
-
-$redirect =
-    $_GET["redirect"]
-    ??
-    $_POST["redirect"]
-    ??
-    "home.php";
-
-
-if (
-    !in_array(
-        $redirect,
-        $paginasPermitidas,
-        true
-    )
-) {
-
-    $redirect = "home.php";
-}
-
-
-/* Se já estiver logado */
-
-if (!empty($_SESSION["usuario_id"])) {
-
-    header(
-        "Location: " . $redirect
-    );
-
+if (!empty($_SESSION['usuario_id'])) {
+    header('Location: ' . $redirect, true, 303);
     exit;
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $email = authNormalizeEmail(authPostString('email'));
+    $password = authPostString('senha');
 
-/* Login */
-
-if (
-    $_SERVER["REQUEST_METHOD"] === "POST"
-) {
-
-    $email = authNormalizeEmail((string) (
-        $_POST["email"]
-        ?? ""
-    ));
-
-    $senha =
-        $_POST["senha"]
-        ?? "";
-
-
-    if (
-        $email === "" ||
-        $senha === ""
-    ) {
-
-        $erro =
-            "Preencha o email e a senha.";
-
-    } elseif (
-        !filter_var(
-            $email,
-            FILTER_VALIDATE_EMAIL
-        )
-    ) {
-
-        $erro =
-            "Informe um email válido.";
-
+    if (!authValidForm()) {
+        $erro = 'O formulário expirou. Tente entrar novamente.';
+    } elseif ($password === '' || strlen($password) > 4096 || str_contains($password, chr(0))) {
+        $erro = 'Informe uma senha válida.';
+    } elseif (strlen($email) > 255 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $erro = 'Informe um e-mail válido.';
     } else {
+        try {
+            $statement = $pdo->prepare('SELECT id_usuario, nm_usuario, email_usuario, senha_usuario, tp_usuario
+                FROM usuario WHERE LOWER(TRIM(email_usuario)) = ? LIMIT 1');
+            $statement->execute([$email]);
+            $user = $statement->fetch();
 
-        $stmt = $pdo->prepare("
-            SELECT
-                id_usuario,
-                nm_usuario,
-                email_usuario,
-                senha_usuario,
-                tp_usuario,
-                dt_usuario
-
-            FROM usuario
-
-            WHERE LOWER(TRIM(email_usuario)) = ?
-
-            LIMIT 1
-        ");
-
-        $stmt->execute([
-            $email
-        ]);
-
-
-        $usuario =
-            $stmt->fetch(
-                PDO::FETCH_ASSOC
-            );
-
-
-        if (
-            !$usuario ||
-            !authVerifyUserPassword(
-                $pdo,
-                $usuario,
-                $senha
-            )
-        ) {
-
-            $erro =
-                "Email ou senha incorretos.";
-
-        } else {
-
-            session_regenerate_id(
-                true
-            );
-
-
-            $_SESSION["usuario_id"] =
-                (int) $usuario["id_usuario"];
-
-
-            $_SESSION["usuario_nome"] =
-                $usuario["nm_usuario"];
-
-
-            $_SESSION["usuario_email"] =
-                $usuario["email_usuario"];
-
-
-            $_SESSION["usuario_tipo"] =
-                $usuario["tp_usuario"];
-
-            try {
-                authRevokeRememberToken($pdo);
-                authCreateRememberToken($pdo, (int) $usuario["id_usuario"]);
-            } catch (Throwable $rememberError) {
-                // O login por sessão continua funcionando mesmo se a tabela de
-                // "lembrar-me" ainda não tiver sido migrada no ambiente.
-                error_log("Falha ao criar token persistente: " . $rememberError->getMessage());
-                authForgetCookie();
+            if (!$user || !authVerifyUserPassword($pdo, $user, $password)) {
+                $erro = 'E-mail ou senha incorretos.';
+            } else {
+                authEstablishSession($user);
+                try {
+                    authRevokeRememberToken($pdo);
+                    authCreateRememberToken($pdo, (int) $user['id_usuario']);
+                } catch (Throwable $error) {
+                    error_log('LibrasHub: token de login persistente indisponível.');
+                    authForgetCookie();
+                }
+                header('Location: ' . $redirect, true, 303);
+                exit;
             }
-
-
-            header(
-                "Location: " . $redirect
-            );
-
-            exit;
+        } catch (Throwable $error) {
+            error_log('LibrasHub: falha de autenticação: ' . $error->getCode());
+            http_response_code(503);
+            $erro = 'Não foi possível entrar agora. Tente novamente em instantes.';
         }
     }
 }
-
 ?>
 <!DOCTYPE html>
 
@@ -258,7 +133,7 @@ if (
 
         <?php if ($erro): ?>
 
-            <div class="alert alert-error">
+            <div class="alert alert-error" role="alert">
 
                 <span aria-hidden="true">
 
@@ -286,6 +161,8 @@ if (
             method="POST"
             action="Login.php"
         >
+            <input type="hidden" name="csrf" value="<?= htmlspecialchars(authFormToken(), ENT_QUOTES, 'UTF-8') ?>">
+
 
 
             <input
@@ -312,12 +189,11 @@ if (
                 <input
                     type="email"
                     id="email"
-                    name="email"
+                    name="email" maxlength="255"
                     placeholder="seuemail@exemplo.com"
                     autocomplete="email"
                     value="<?= htmlspecialchars(
-                        $_POST["email"]
-                        ?? "",
+                        authPostString('email'),
                         ENT_QUOTES,
                         "UTF-8"
                     ) ?>"

@@ -23,6 +23,7 @@ if (empty($_SESSION['usuario_id'])) {
 }
 apiCsrf('translator_reader_csrf', $_SERVER['HTTP_X_CSRF_TOKEN'] ?? null);
 $readerId = (int) $_SESSION['usuario_id'];
+$translationId = translationSessionId();
 session_write_close();
 
 if (
@@ -165,6 +166,7 @@ curl_setopt_array(
             30,
 
         CURLOPT_POSTFIELDS => [
+            "sessao_traducao" => $translationId,
             "frame" =>
                 new CURLFile(
                     $caminho,

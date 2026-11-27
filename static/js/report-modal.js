@@ -249,6 +249,7 @@
         return;
       }
 
+      const submittedTarget = target;
       const submit = form.querySelector('.report-submit');
       submitting = true;
       submit.disabled = true;
@@ -262,22 +263,26 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             csrf: config.csrf,
-            type: target.type,
-            id: target.id,
+            type: submittedTarget.type,
+            id: submittedTarget.id,
             reason,
             details: detailText,
-            source: target.source
+            source: submittedTarget.source
           })
         });
         const result = await response.json().catch(() => ({ ok: false, message: "Resposta inválida do servidor." }));
         if (!response.ok || !result.ok) throw new Error(result.message || "Não foi possível enviar a denúncia.");
 
+        if (target !== submittedTarget) return;
         status.textContent = result.message || "Denúncia enviada para análise.";
         status.className = "report-modal__status is-success";
         form.querySelectorAll("input,textarea").forEach(control => { control.disabled = true; });
         submit.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i><span>Denúncia enviada</span>';
-        setTimeout(() => close(), 1300);
+        setTimeout(() => {
+          if (target === submittedTarget) close();
+        }, 1300);
       } catch (error) {
+        if (target !== submittedTarget) return;
         status.textContent = error.message || "Não foi possível enviar a denúncia.";
         status.className = "report-modal__status is-error";
         submit.disabled = false;

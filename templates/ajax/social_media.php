@@ -9,36 +9,55 @@ if (!in_array($method, ['GET', 'HEAD'], true)) {
     header('Allow: GET, HEAD');
     apiReply(405, ['message' => 'Método não permitido.']);
 }
-$uid = (int) ($_SESSION['usuario_id'] ?? 0);
+require_once __DIR__ . '/../configs/mobile_media_auth.php';
+$mobile = mobileMediaIdentity($pdo);
+$uid = (int) ($mobile['id_usuario'] ?? $_SESSION['usuario_id'] ?? 0);
 if ($uid < 1) apiReply(401, ['message' => 'Faça login para visualizar esta mídia.']);
 
 $file = $_GET['file'] ?? '';
-if (!is_string($file) || !preg_match('~\A(?:feed/)?[a-zA-Z0-9_-]+\.(?:jpe?g|png|gif|webp|mp4|webm)\z~i', $file)) {
+if (!is_string($file) || !preg_match('~\A(?:(?:feed|communities|chat)/)?[a-zA-Z0-9_-]+\.(?:jpe?g|png|gif|webp|mp4|webm)\z~i', $file)) {
     apiReply(404, ['message' => 'Mídia não encontrada.']);
 }
-$isModerator = strcasecmp((string) ($_SESSION['usuario_tipo'] ?? ''), 'Administrador') === 0;
+$isModerator = strcasecmp((string) ($mobile['tp_usuario'] ?? $_SESSION['usuario_tipo'] ?? ''), 'Administrador') === 0;
 session_write_close();
 
 try {
-    $url = '../static/uploads/social/' . $file;
-    if (str_starts_with($file, 'feed/')) {
-        $statement = $pdo->prepare(
-            "SELECT 1 FROM social_posts p
-             LEFT JOIN social_comunidades c ON c.id_comunidade = p.id_comunidade
-             LEFT JOIN social_comunidade_membros m ON m.id_comunidade = c.id_comunidade AND m.id_usuario = ?
-             WHERE p.midia_url = ? AND
-                 (p.id_comunidade IS NULL OR c.privada = 0 OR m.status = 'ativo' OR (? = 1 AND EXISTS (SELECT 1 FROM social_denuncias d WHERE d.tipo_alvo = 'post' AND d.id_alvo = p.id_post)))
-             LIMIT 1"
-        );
+    $url = 'static/uploads/social/' . $file;
+    // A fila de denúncias pode exibir a evidência vinculada sem abrir a comunidade.
+    if (str_starts_with($file, 'communities/')) {
+        $statement = $pdo->prepare("SELECT 1 FROM social_comunidades c
+            LEFT JOIN social_comunidade_membros m ON m.id_comunidade = c.id_comunidade AND m.id_usuario = ?
+            WHERE RIGHT(SUBSTRING_INDEX(c.imagem_capa,'?',1),?) = ? AND (c.privada = 0 OR m.status = 'ativo' OR (? = 1 AND EXISTS (
+                SELECT 1 FROM social_denuncias d WHERE d.tipo_alvo = 'comunidade' AND d.id_alvo = c.id_comunidade
+            ))) LIMIT 1");
+        $statement->execute([$uid, strlen($url), $url, (int) $isModerator]);
+    } elseif (str_starts_with($file, 'feed/')) {
+        $statement = $pdo->prepare("SELECT 1 FROM social_posts p
+            LEFT JOIN social_comunidade_membros m ON m.id_comunidade = p.id_comunidade AND m.id_usuario = ?
+            WHERE RIGHT(SUBSTRING_INDEX(p.midia_url,'?',1),?) = ? AND (p.id_comunidade IS NULL OR m.status = 'ativo' OR (? = 1 AND EXISTS (
+                SELECT 1 FROM social_denuncias d WHERE d.tipo_alvo = 'post' AND d.id_alvo = p.id_post
+            ))) LIMIT 1");
+        $statement->execute([$uid, strlen($url), $url, (int) $isModerator]);
     } else {
-        $statement = $pdo->prepare(
-            'SELECT 1 FROM social_mensagens m JOIN social_chat_membros c
-               ON c.id_chat = m.id_chat AND c.id_usuario = ?
-             WHERE m.anexo_url = ? LIMIT 1'
-        );
+        $statement = $pdo->prepare('SELECT 1 FROM social_mensagens m JOIN social_chat_membros c
+            ON c.id_chat = m.id_chat AND c.id_usuario = ? WHERE RIGHT(m.anexo_url,?) = ? LIMIT 1');
+        $statement->execute([$uid, strlen($url), $url]);
     }
-    $statement->execute(str_starts_with($file, 'feed/') ? [$uid, $url, (int) $isModerator] : [$uid, $url]);
-    if (!$statement->fetchColumn()) apiReply(404, ['message' => 'Mídia não encontrada.']);
+    $permitted = (bool)$statement->fetchColumn();
+    if (!$permitted && str_starts_with($file,'feed/')) {
+        // Publicações mobile podem possuir vários anexos na tabela compartilhada.
+        $exists = $pdo->query("SHOW TABLES LIKE 'social_post_anexos'")->fetchColumn();
+        if ($exists) {
+            $cols = $pdo->query('SHOW COLUMNS FROM social_post_anexos')->fetchAll(PDO::FETCH_COLUMN);
+            $column = in_array('ds_caminho',$cols,true) ? 'ds_caminho' : (in_array('caminho',$cols,true) ? 'caminho' : null);
+            if ($column) {
+                $suffix = 'static/uploads/social/' . $file;
+                $q = $pdo->prepare("SELECT 1 FROM social_post_anexos a JOIN social_posts p ON p.id_post=a.id_post LEFT JOIN social_comunidade_membros m ON m.id_comunidade=p.id_comunidade AND m.id_usuario=? WHERE RIGHT(SUBSTRING_INDEX(a.`$column`,'?',1),?)=? AND (p.id_comunidade IS NULL OR m.status='ativo') LIMIT 1");
+                $q->execute([$uid,strlen($suffix),$suffix]); $permitted=(bool)$q->fetchColumn();
+            }
+        }
+    }
+    if (!$permitted) apiReply(404, ['message' => 'Mídia não encontrada.']);
 } catch (Throwable $error) {
     error_log($error->getMessage());
     apiReply(503, ['message' => 'Mídia temporariamente indisponível.']);

@@ -13,15 +13,27 @@ if(empty($_SESSION['social_csrf']))$_SESSION['social_csrf']=bin2hex(random_bytes
 ?>
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Para você | LibrasHub</title><link rel="icon" href="../static/images/librashub-logo.png">
-<link rel="stylesheet" href="../static/css/style.css?v=80"><link rel="stylesheet" href="../static/css/app-shell.css?v=80"><link rel="stylesheet" href="../static/css/sidebar.css"><link rel="stylesheet" href="../static/css/social-feed.css?v=69"><link rel="stylesheet" href="../static/css/social-interactions.css?v=69"><link rel="stylesheet" href="../static/css/report-modal.css?v=69"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"><link rel="stylesheet" href="../static/css/layout.css?v=82">
+<link rel="stylesheet" href="../static/css/style.css?v=80"><link rel="stylesheet" href="../static/css/app-shell.css?v=80"><link rel="stylesheet" href="../static/css/sidebar.css"><link rel="stylesheet" href="../static/css/social-feed.css?v=69"><link rel="stylesheet" href="../static/css/social-interactions.css?v=69"><link rel="stylesheet" href="../static/css/report-modal.css?v=69"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"><link rel="stylesheet" href="../static/css/layout.css?v=82"><link rel="stylesheet" href="../static/css/social-discovery.css">
 </head>
 <body class="app-shell app-dashboard social-feed-page">
 <?php $sidebarId='sidebarMenu';include __DIR__.'/partials/sidebar.php';?>
 <main class="content" id="conteudo-principal"><div class="feed-shell">
-  <section class="feed-column" aria-labelledby="feedTitle">
     <header class="feed-header"><div><span class="ui-eyebrow"><i class="fa-solid fa-earth-americas"></i> Social</span><h1 id="feedTitle">Para você</h1><p id="feedDescription">Publicações de toda a comunidade LibrasHub.</p></div>
-      <nav class="feed-tabs" role="tablist" aria-label="Filtros do feed"><button class="feed-tab is-active" type="button" role="tab" aria-selected="true" data-feed-mode="public">Para você</button><button class="feed-tab" type="button" role="tab" aria-selected="false" data-feed-mode="following">Seguindo</button></nav>
+      <nav class="feed-tabs" role="tablist" aria-label="Filtros do feed"><button class="feed-tab is-active" type="button" role="tab" aria-selected="true" data-feed-mode="public">Para você</button><button class="feed-tab" type="button" role="tab" aria-selected="false" data-feed-mode="following">Seguindo <span class="activity-count" data-activity-total="following" hidden><span aria-hidden="true"></span><span class="activity-count-label"></span></span></button></nav>
     </header>
+  <aside class="feed-shortcuts" aria-label="Atalhos do Social">
+    <section class="ui-card shortcut-card people-finder" aria-labelledby="peopleFinderTitle">
+      <h2 id="peopleFinderTitle">Encontrar pessoas</h2>
+      <p>Busque por nome ou @ID para abrir o perfil, seguir e ver as publicações.</p>
+      <label class="sr-only" for="peopleSearch">Buscar pessoas</label>
+      <div class="people-search-field"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="peopleSearch" type="search" autocomplete="off" placeholder="Nome ou @ID"></div>
+      <div id="peopleSearchResults" class="people-search-results" aria-live="polite"></div>
+    </section>
+    <section class="ui-card shortcut-card"><h2>Conversas</h2><p>Acesse suas comunidades e mensagens privadas.</p><a href="chats.php?tab=private" class="shortcut-link"><i class="fa-solid fa-message"></i><span><strong>Chats privados</strong><small>Conversas individuais</small></span><span class="activity-count" data-activity-total="private" hidden><span aria-hidden="true"></span><span class="activity-count-label"></span></span><i class="fa-solid fa-chevron-right"></i></a><a href="chats.php?tab=communities" class="shortcut-link"><i class="fa-solid fa-users"></i><span><strong>Comunidades</strong><small>Públicas e privadas</small></span><span class="activity-count" data-activity-total="communities" hidden><span aria-hidden="true"></span><span class="activity-count-label"></span></span><i class="fa-solid fa-chevron-right"></i></a></section>
+
+    <section class="ui-card shortcut-card"><h2>Descobrir</h2><a href="locais.php" class="shortcut-link"><i class="fa-solid fa-map-location-dot"></i><span><strong>Locais acessíveis</strong><small>Mapa e avaliações</small></span><i class="fa-solid fa-chevron-right"></i></a></section>
+  </aside>
+  <section class="feed-column" aria-labelledby="feedTitle">
     <form class="feed-composer ui-card" id="postForm" enctype="multipart/form-data">
       <div class="feed-avatar"><?php if (!empty($me['foto_perfil'])): ?><img src="<?= htmlspecialchars((string)$me['foto_perfil']) ?>" alt="Sua foto de perfil"><?php else: ?><span aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr($me['nm_usuario'],0,1))) ?></span><?php endif; ?></div>
       <div class="feed-composer__body"><label class="sr-only" for="postText">Criar publicação</label><textarea id="postText" name="text" maxlength="4000" placeholder="O que você quer compartilhar?"></textarea>
@@ -31,18 +43,6 @@ if(empty($_SESSION['social_csrf']))$_SESSION['social_csrf']=bin2hex(random_bytes
     <div id="feedList" class="feed-list" aria-live="polite"></div>
     <button class="ui-button ui-button--secondary feed-more" id="loadMore" type="button" hidden>Ver mais</button>
   </section>
-  <aside class="feed-shortcuts" aria-label="Atalhos do Social">
-    <section class="ui-card shortcut-card people-finder" aria-labelledby="peopleFinderTitle">
-      <h2 id="peopleFinderTitle">Encontrar pessoas</h2>
-      <p>Busque por nome ou @ID para abrir o perfil, seguir e ver as publicações.</p>
-      <label class="sr-only" for="peopleSearch">Buscar pessoas</label>
-      <div class="people-search-field"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="peopleSearch" type="search" autocomplete="off" placeholder="Nome ou @ID"></div>
-      <div id="peopleSearchResults" class="people-search-results" aria-live="polite"></div>
-    </section>
-    <section class="ui-card shortcut-card"><h2>Conversas</h2><p>Acesse suas comunidades e mensagens privadas.</p><a href="chats.php?tab=private" class="shortcut-link"><i class="fa-solid fa-message"></i><span><strong>Chats privados</strong><small>Conversas individuais</small></span><i class="fa-solid fa-chevron-right"></i></a><a href="chats.php?tab=communities" class="shortcut-link"><i class="fa-solid fa-users"></i><span><strong>Comunidades</strong><small>Públicas e privadas</small></span><i class="fa-solid fa-chevron-right"></i></a></section>
-
-    <section class="ui-card shortcut-card"><h2>Descobrir</h2><a href="locais.php" class="shortcut-link"><i class="fa-solid fa-map-location-dot"></i><span><strong>Locais acessíveis</strong><small>Mapa e avaliações</small></span><i class="fa-solid fa-chevron-right"></i></a></section>
-  </aside>
 </div></main>
 <div class="feed-dialog" id="postEditDialog" role="dialog" aria-modal="true" aria-labelledby="postEditTitle" hidden>
   <form class="feed-dialog__card ui-card" id="postEditForm"><header><h2 id="postEditTitle">Editar publicação</h2><button type="button" data-dialog-close aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></header><label for="postEditText">Texto da publicação</label><textarea id="postEditText" maxlength="4000"></textarea><p id="postEditStatus" role="status"></p><footer><button class="ui-button ui-button--secondary" type="button" data-dialog-close>Cancelar</button><button class="ui-button" type="submit">Salvar alterações</button></footer></form>
@@ -52,25 +52,32 @@ if(empty($_SESSION['social_csrf']))$_SESSION['social_csrf']=bin2hex(random_bytes
 </div>
 <script>
 const API='ajax/social_api.php',CSRF=<?= json_encode($_SESSION['social_csrf']) ?>,ME=<?= $uid ?>;let oldest=0, feedRequest=null, editingPost=null, feedMode='public';
+const visibleFeedPosts = new Set();
+function acknowledgeFeedPosts() {
+    if (document.hidden || !visibleFeedPosts.size) return;
+    const posts = Array.from(visibleFeedPosts).slice(0, 100);
+    posts.forEach(id => visibleFeedPosts.delete(id));
+    void window.LibrasHubActivity?.mark('read_posts', {posts}, CSRF).then(success => {
+        if (!success) posts.forEach(id => visibleFeedPosts.add(id));
+    }).catch(() => posts.forEach(id => visibleFeedPosts.add(id)));
+}
+
+function acknowledgeLoadedFeed(posts) {
+    posts.forEach(post => visibleFeedPosts.add(Number(post.id_post)));
+    acknowledgeFeedPosts();
+}
+
+document.addEventListener('visibilitychange', acknowledgeFeedPosts);
 const loadMore = document.getElementById('loadMore');
 const peopleSearch=document.getElementById('peopleSearch'),peopleSearchResults=document.getElementById('peopleSearchResults');
 const esc=s=>String(s??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
-const avatarHtml=(photo,name)=>photo?`<div class="feed-avatar"><img src="${esc(photo)}" alt="Foto de perfil de ${esc(name)}"></div>`:`<div class="feed-avatar" aria-hidden="true">${esc(name?.[0]||'U')}</div>`;
+const avatarHtml=(photo,name)=>photo?`<div class="feed-avatar"><img src="${esc(urlDaMidiaMobile(photo))}" alt="Foto de perfil de ${esc(name)}"></div>`:`<div class="feed-avatar" aria-hidden="true">${esc(name?.[0]||'U')}</div>`;
 async function api(action,opt={}){const url=API+'?'+new URLSearchParams({action,...(opt.query||{})}),r=await fetch(url,opt.fetch),j=await r.json().catch(()=>({ok:false,message:'Resposta inválida.'}));if(!r.ok||!j.ok)throw new Error(j.message||'Falha na operação.');return j}
 function urlDaMidiaMobile(valor){
-  const original=String(valor||'').trim();
-  if(!original)return '';
-  // A API mobile e o site web compartilham htdocs/libras/static/uploads.
-  // Caminhos locais, URLs completas e links antigos do proxy apontam para o mesmo arquivo.
-  let decoded=original;
-  try { decoded=decodeURIComponent(original); } catch (_) {}
-  let match=decoded.match(/(?:^|\/)static\/uploads\/(social\/(?:feed|communities)\/[a-f0-9]{36,40}\.(?:jpg|jpeg|png|webp|gif|mp4|webm))(?=$|[?#])/i);
-  if(!match){
-    match=decoded.match(/[?&]file=(social\/(?:feed|communities)\/[a-f0-9]{36,40}\.(?:jpg|jpeg|png|webp|gif|mp4|webm))(?=$|[&#])/i);
-  }
-  if(match)return '../static/uploads/'+match[1];
-  // Preserva mídias antigas com outros formatos ou armazenamento externo.
-  return original;
+  const original=String(valor||'').trim(); if(!original)return '';
+  let decoded=original; try{decoded=decodeURIComponent(original)}catch(_){}
+  const match=decoded.match(/(?:^|\/)static\/uploads\/((?:[a-z0-9_-]+\/)*[a-z0-9_.-]+\.(?:jpg|jpeg|png|webp|gif|mp4|webm))(?=$|[?#])/i)||decoded.match(/[?&]file=((?:social|avatars|profiles|locais)\/(?:[a-z0-9_-]+\/)*[a-z0-9_.-]+\.(?:jpg|jpeg|png|webp|gif|mp4|webm))(?=$|[&#])/i);
+  return match?'../static/uploads/'+match[1]:original;
 }
 function mediaHtml(p){const primary=p.midia_url?(p.midia_tipo==='video'?`<video class="feed-media" controls preload="metadata"><source src="${esc(urlDaMidiaMobile(p.midia_url))}"></video>`:`<img class="feed-media" src="${esc(urlDaMidiaMobile(p.midia_url))}" alt="Mídia" loading="lazy">`):'';const attachments=(p.anexos||[]).filter(f=>f.caminho!==p.midia_url).map(f=>{const src=esc(urlDaMidiaMobile(f.caminho)),name=esc(f.nome_arquivo||'Anexo');return f.mime_type?.startsWith('image/')?`<img class="feed-media" src="${src}" alt="${name}" loading="lazy">`:f.mime_type?.startsWith('video/')?`<video class="feed-media" controls preload="metadata" src="${src}"></video>`:`<a href="${src}" target="_blank" rel="noopener noreferrer" download>${name}</a>`}).join('');return primary+attachments;}
 function postHtml(p){const community=p.comunidade_nome?`<span class="feed-community-context"><i class="fa-solid fa-users"></i>${esc(p.comunidade_nome)}</span>`:'';return `<article class="feed-post ui-card" id="post-${p.id_post}" data-post="${p.id_post}"><header>${avatarHtml(p.foto_perfil,p.nm_usuario)}<div><a class="feed-user-link" href="perfil.php?id=${Number(p.id_usuario)}"><strong>${esc(p.nm_usuario)}</strong></a>${Number(p.is_community_user)?'<span class="community-badge"><i class="fa-solid fa-certificate"></i>Comunitário</span>':''}${community}<time>${esc(p.criado_em)}${p.editado_em?' · editado':''}</time></div></header>${p.conteudo?`<p class="feed-post__text">${esc(p.conteudo)}</p>`:''}${mediaHtml(p)}<footer><button type="button" data-like class="feed-action ${Number(p.curtiu)?'is-active':''}" aria-label="Curtir"><i class="fa-${Number(p.curtiu)?'solid':'regular'} fa-heart"></i><span>${Number(p.total_curtidas)}</span></button><button type="button" data-comments class="feed-action"><i class="fa-regular fa-comment"></i><span>${Number(p.total_comentarios)}</span></button>${Number(p.id_usuario)===ME?'<button type="button" data-edit class="feed-action"><i class="fa-regular fa-pen-to-square"></i><span>Editar</span></button>':`<button type="button" class="feed-action report-action" data-report-type="post" data-report-id="${Number(p.id_post)}" data-report-label="Publicação de ${esc(p.nm_usuario)}" data-report-source="${esc(location.pathname)}#post-${Number(p.id_post)}"><i class="fa-regular fa-flag"></i><span>Denunciar</span></button>`}<button type="button" data-share class="feed-action"><i class="fa-solid fa-arrow-up-from-bracket"></i><span>Compartilhar</span></button></footer><section class="feed-comments" hidden></section></article>`}
@@ -83,7 +90,7 @@ async function load(reset = false) {
     const cursor = reset ? 0 : oldest;
     loadMore.disabled = true;
     loadMore.textContent = 'Carregando…';
-    if (reset) { oldest = 0; feedList.replaceChildren(); loadMore.hidden = true; }
+    if (reset) { visibleFeedPosts.clear(); oldest = 0; feedList.replaceChildren(); loadMore.hidden = true; }
     try {
         const action = mode === 'following' ? 'feed_unified' : 'feed_public';
         const result = await api(action, {
@@ -93,6 +100,7 @@ async function load(reset = false) {
         if (feedRequest !== request) return;
         feedList.querySelector('[data-feed-error]')?.remove();
         feedList.insertAdjacentHTML('beforeend', result.posts.map(postHtml).join(''));
+        acknowledgeLoadedFeed(result.posts);
         if (!feedList.children.length) {
             const empty = document.createElement('p');
             empty.className = 'feed-empty ui-card';
@@ -123,7 +131,7 @@ async function load(reset = false) {
     }
 }
 
-document.querySelectorAll('[data-feed-mode]').forEach(tab=>tab.addEventListener('click',async()=>{if(feedMode===tab.dataset.feedMode)return;feedMode=tab.dataset.feedMode;document.querySelectorAll('[data-feed-mode]').forEach(item=>{const active=item===tab;item.classList.toggle('is-active',active);item.setAttribute('aria-selected',String(active))});feedTitle.textContent=feedMode==='following'?'Seguindo':'Para você';feedDescription.textContent=feedMode==='following'?'Publicações das pessoas que você segue.':'Publicações de toda a comunidade LibrasHub.';await load(true)}));
+document.querySelectorAll('[data-feed-mode]').forEach(tab=>tab.addEventListener('click',async()=>{if(feedMode===tab.dataset.feedMode){if(feedMode==='following'&&window.LibrasHubActivity?.total('following'))await load(true);return;}feedMode=tab.dataset.feedMode;document.querySelectorAll('[data-feed-mode]').forEach(item=>{const active=item===tab;item.classList.toggle('is-active',active);item.setAttribute('aria-selected',String(active))});feedTitle.textContent=feedMode==='following'?'Seguindo':'Para você';feedDescription.textContent=feedMode==='following'?'Publicações das pessoas que você segue.':'Publicações de toda a comunidade LibrasHub.';await load(true)}));
 postMedia.onchange=()=>{mediaPreview.innerHTML='';const f=postMedia.files[0];if(!f)return;const url=URL.createObjectURL(f);mediaPreview.innerHTML=f.type.startsWith('video/')?`<video src="${url}" controls></video>`:`<img src="${url}" alt="Prévia da mídia">`};
 postForm.onsubmit=async e=>{e.preventDefault();postStatus.textContent='Publicando...';const fd=new FormData(e.target);fd.append('csrf',CSRF);try{await api('create_public_post',{fetch:{method:'POST',body:fd}});e.target.reset();mediaPreview.innerHTML='';postStatus.textContent='Publicado.';await load(true)}catch(x){postStatus.textContent=x.message}};
 function showNotice(message,title='LibrasHub'){noticeTitle.textContent=title;noticeMessage.textContent=message;noticeDialog.hidden=false}
@@ -146,6 +154,7 @@ if (Number.isSafeInteger(directPost) && directPost > 0) {
     api('post_detail', {query: {post: directPost}}).then(async result => {
         if (!result.posts.length) throw new Error('Publicação indisponível.');
         feedList.innerHTML = result.posts.map(postHtml).join('');
+        acknowledgeLoadedFeed(result.posts);
         const post = document.getElementById('post-' + directPost);
         if (new URLSearchParams(location.search).has('comentario')) await refreshComments(post, directPost);
         post.tabIndex = -1;

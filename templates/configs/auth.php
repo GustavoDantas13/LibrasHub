@@ -63,15 +63,15 @@ function authVerifyUserPassword(PDO $pdo, array $user, string $plainPassword): b
     }
 
     if ($mustRehash) {
-        $newHash = password_hash($plainPassword, PASSWORD_DEFAULT);
-        if ($newHash !== false) {
-            try {
-                $statement = $pdo->prepare('UPDATE usuario SET senha_usuario = ? WHERE id_usuario = ?');
-                $statement->execute([$newHash, $userId]);
-            } catch (Throwable $error) {
-                // O login continua válido; a migração será tentada novamente depois.
-                error_log('Não foi possível atualizar o hash da senha do usuário ' . $userId . ': ' . $error->getMessage());
+        try {
+            // Compare com o hash lido para não sobrescrever uma troca de senha concorrente.
+            if (strlen($plainPassword) <= 72 && !str_contains($plainPassword, chr(0))) {
+                $hash = password_hash($plainPassword, PASSWORD_DEFAULT);
+                $statement = $pdo->prepare('UPDATE usuario SET senha_usuario = ? WHERE id_usuario = ? AND senha_usuario = ?');
+                $statement->execute([$hash, $userId, $stored]);
             }
+        } catch (Throwable $error) {
+            error_log('LibrasHub: não foi possível atualizar o hash de uma conta.');
         }
     }
 
@@ -90,6 +90,35 @@ function authStartSession(): void
         ]);
         session_start();
     }
+}
+
+/** Lê apenas campos escalares e evita avisos para formulários malformados. */
+function authPostString(string $field): string
+{
+    return is_string($_POST[$field] ?? null) ? $_POST[$field] : '';
+}
+
+function authFormToken(): string
+{
+    return $_SESSION['auth_csrf'] ??= bin2hex(random_bytes(32));
+}
+
+function authValidForm(): bool
+{
+    return hash_equals(authFormToken(), authPostString('csrf'));
+}
+
+function authEstablishSession(array $user): void
+{
+    if (!session_regenerate_id(true)) {
+        throw new RuntimeException('Não foi possível renovar a sessão.');
+    }
+
+    $_SESSION = [];
+    $_SESSION['usuario_id'] = (int) $user['id_usuario'];
+    $_SESSION['usuario_nome'] = $user['nm_usuario'];
+    $_SESSION['usuario_email'] = $user['email_usuario'];
+    $_SESSION['usuario_tipo'] = $user['tp_usuario'];
 }
 
 function authEnsureTokenTable(PDO $pdo): void
@@ -185,11 +214,7 @@ function authRestoreSession(PDO $pdo): void
         return;
     }
 
-    session_regenerate_id(true);
-    $_SESSION['usuario_id'] = (int) $record['id_usuario'];
-    $_SESSION['usuario_nome'] = $record['nm_usuario'];
-    $_SESSION['usuario_email'] = $record['email_usuario'];
-    $_SESSION['usuario_tipo'] = $record['tp_usuario'];
+    authEstablishSession($record);
 
     $pdo->prepare('DELETE FROM usuario_tokens WHERE id_token = ?')->execute([(int) $record['id_token']]);
     authCreateRememberToken($pdo, (int) $record['id_usuario']);

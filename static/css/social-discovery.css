@@ -1,0 +1,27 @@
+/* A leitura segue abas, atalhos e publicações também na ordem do DOM. */
+body.social-feed-page .feed-shell {
+    grid-template-areas: "filters shortcuts" "feed shortcuts";
+}
+
+.social-feed-page .feed-shell > .feed-header { grid-area: filters; }
+.social-feed-page .feed-shell > .feed-column { grid-area: feed; }
+.social-feed-page .feed-shell > .feed-shortcuts {
+    grid-area: shortcuts;
+    align-self: start;
+}
+
+@media (max-width: 768px) {
+    body.social-feed-page .feed-shell {
+        grid-template-areas: "filters" "shortcuts" "feed";
+    }
+
+    .social-feed-page .feed-shortcuts {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: .65rem;
+    }
+
+    .social-feed-page .people-finder { grid-column: 1 / -1; }
+    .social-feed-page .shortcut-card { min-inline-size: 0; }
+    .social-feed-page .shortcut-link { flex-wrap: wrap; overflow-wrap: anywhere; }
+}

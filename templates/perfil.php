@@ -38,7 +38,8 @@ function profileMediaUrl(?string $value): ?string
 {
     $url = trim((string)$value);
     if ($url === '') return null;
-    if (preg_match('#^https?://#i', $url)) return $url;
+    if (preg_match('~(?:^|/)static/uploads/((?:[a-z0-9_-]+/)*[a-z0-9_.-]+\.(?:jpg|jpeg|png|webp|gif))(?=$|[?#])~i', rawurldecode($url), $m)) $url='../static/uploads/'.$m[1];
+    elseif (preg_match('#^https?://#i', $url)) return $url;
     $url = str_replace('\\', '/', $url);
     if (str_starts_with($url, '/static/')) $url = '..' . $url;
     elseif (str_starts_with($url, 'static/')) $url = '../' . $url;
@@ -65,7 +66,7 @@ $stmt = $pdo->prepare(
        LEFT JOIN social_comunidade_membros vm ON vm.id_comunidade=c.id_comunidade AND vm.id_usuario=?
        LEFT JOIN social_comunidade_membros pm ON pm.id_comunidade=c.id_comunidade AND pm.id_usuario=p.id_usuario AND pm.status='ativo'
       WHERE p.id_usuario=?
-        AND (p.id_comunidade IS NULL OR c.privada=0 OR vm.status='ativo')
+        AND (p.id_comunidade IS NULL OR vm.status='ativo')
       ORDER BY p.criado_em DESC,p.id_post DESC"
 );
 $stmt->execute([$viewerId, $profileId]);

@@ -33,7 +33,26 @@ try {
     );
 
     $pdo->exec("SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci");
-    authRestoreSession($pdo);
+    try {
+        authRestoreSession($pdo);
+    } catch (Throwable $error) {
+        // Uma falha no cookie persistente não impede o login por senha.
+        error_log('LibrasHub: restauração de sessão persistente indisponível.');
+        authForgetCookie();
+    }
+
+    if (!empty($_SESSION["usuario_id"])) {
+        // Consulte o perfil atual antes que rotas ou menus usem a sessão.
+        $account = $pdo->prepare('SELECT tp_usuario FROM usuario WHERE id_usuario = ?');
+        $account->execute([(int) $_SESSION['usuario_id']]);
+        $role = $account->fetchColumn();
+        if ($role === false) {
+            $_SESSION = [];
+            authForgetCookie();
+        } else {
+            $_SESSION['usuario_tipo'] = $role;
+        }
+    }
 
     if (!empty($_SESSION["usuario_id"])) {
         try {

@@ -1,0 +1,13 @@
+/* Alinha avatar, nome e ações da busca de usuários nos chats privados. */
+.social-chat-page .search-results .social-item--person{display:grid!important;grid-template-columns:42px minmax(0,1fr) 38px 38px;align-items:center;gap:.45rem;padding:.55rem .6rem;min-height:64px;width:100%;box-sizing:border-box}
+.social-chat-page .search-results .social-item--person>.social-avatar{grid-column:1;grid-row:1;margin:0;justify-self:center;align-self:center}
+.social-chat-page .search-results .social-item__profile-link{grid-column:2;min-width:0;display:block;align-self:center;text-decoration:none}
+.social-chat-page .search-results .social-item--person>.icon-button{width:36px;height:36px;min-width:36px;min-height:36px;margin:0;padding:0;display:inline-flex!important;align-items:center;justify-content:center;justify-self:center;align-self:center;line-height:1;flex-shrink:0;position:static}
+.social-chat-page .search-results .social-item__report{grid-column:3}
+.social-chat-page .search-results .social-item__chat{grid-column:4}
+.social-chat-page .search-results .social-item--person>.icon-button i{position:static!important;transform:none!important;display:inline-block;line-height:1;font-size:1rem}
+@media(max-width:390px){.social-chat-page .search-results .social-item--person{grid-template-columns:36px minmax(0,1fr) 32px 32px;gap:.25rem;padding:.45rem}.social-chat-page .search-results .social-item--person>.icon-button{width:32px;height:32px;min-width:32px;min-height:32px}}
+
+.social-chat-page [data-owner-only][hidden]{display:none!important}
+
+.social-chat-page .social-search .search-results .social-avatar i{position:static!important;transform:none!important;line-height:1}

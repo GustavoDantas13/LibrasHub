@@ -12,6 +12,8 @@ function out(bool $ok, array $data = [], int $status = 200): never
     apiReply($status, ['ok' => $ok] + $data);
 }
 
+require_once __DIR__.'/../configs/mobile_media_auth.php';
+$mobileMediaWrite = enableMobileMediaWrite($pdo,['create','update','list','popular','detail']);
 if (empty($_SESSION['usuario_id'])) {
     out(false, ['message' => 'Faça login para acessar os locais.'], 401);
 }
@@ -100,7 +102,7 @@ $action = (string) ($_REQUEST['action'] ?? 'list');
 function csrf(): void
 {
     apiMethod('POST');
-    apiCsrf('locais_csrf', $_POST['csrf'] ?? null);
+    if (empty($GLOBALS['mobileMediaWrite'])) apiCsrf('locais_csrf', $_POST['csrf'] ?? null);
 }
 
 function clean(string $value, int $max): string
@@ -195,33 +197,24 @@ function normalizedLocationText(string $value): string
     return preg_replace('/[^a-z0-9]+/', ' ', $ascii !== false ? $ascii : $value) ?: '';
 }
 
-function geocodeWithNominatim(array $local): ?array
+function nominatimSearch(array $params): ?array
 {
+    // O Nominatim exige identificação do cliente e limite de aproximadamente 1 req/s.
     $lock = @fopen(sys_get_temp_dir() . '/librashub-nominatim.lock', 'c+');
     if ($lock) {
         flock($lock, LOCK_EX);
         rewind($lock);
         $last = (float) stream_get_contents($lock);
         $wait = 1.05 - (microtime(true) - $last);
-        if ($wait > 0) {
-            usleep((int) ($wait * 1000000));
-        }
+        if ($wait > 0) usleep((int) ($wait * 1000000));
     }
 
-    $url = 'https://nominatim.openstreetmap.org/search?' . http_build_query([
-        'street' => trim((string) ($local['numero'] ?? '') . ' ' . (string) ($local['logradouro'] ?? '')),
-        'city' => (string) ($local['cidade'] ?? ''),
-        'state' => (string) ($local['uf'] ?? ''),
-        'postalcode' => preg_replace('/\D/', '', (string) ($local['cep'] ?? '')),
-        'country' => 'Brasil',
-        'format' => 'jsonv2',
-        'addressdetails' => 1,
-        'limit' => 5,
-        'countrycodes' => 'br',
-        'dedupe' => 1,
-    ]);
+    $url = 'https://nominatim.openstreetmap.org/search?' . http_build_query($params);
     $host = preg_replace('/[^a-z0-9.:-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? 'librashub.local'));
-    $json = requestJson($url, ['User-Agent: LibrasHub/1.1 (' . $host . ')']);
+    $json = requestJson($url, [
+        'User-Agent: LibrasHub/1.2 (' . $host . ')',
+        'Accept-Language: pt-BR,pt;q=0.9',
+    ], 12);
 
     if ($lock) {
         rewind($lock);
@@ -231,15 +224,61 @@ function geocodeWithNominatim(array $local): ?array
         flock($lock, LOCK_UN);
         fclose($lock);
     }
-
-    if (!$json) {
-        return null;
-    }
-
-    return selectGeocodeCandidate($local, $json);
+    return $json;
 }
 
-/** Ranqueia endereços estruturados, em vez de aceitar o primeiro retorno. */
+function geocodeWithNominatim(array $local): ?array
+{
+    $cep = preg_replace('/\D/', '', (string) ($local['cep'] ?? ''));
+    if (strlen($cep) !== 8) return null;
+
+    $street = trim((string) ($local['logradouro'] ?? ''));
+    $number = trim((string) ($local['numero'] ?? ''));
+    $city = trim((string) ($local['cidade'] ?? ''));
+    $uf = strtoupper(trim((string) ($local['uf'] ?? '')));
+    if ($city === '' || $uf === '') return null;
+
+    $base = [
+        'city' => $city,
+        'state' => $uf,
+        'postalcode' => $cep,
+        'country' => 'Brasil',
+        'countrycodes' => 'br',
+        'format' => 'jsonv2',
+        'addressdetails' => 1,
+        'limit' => 10,
+        'dedupe' => 1,
+    ];
+
+    // Primeiro tenta o endereço completo; depois a rua associada ao CEP.
+    $queries = [];
+    if ($street !== '') {
+        $queries[] = $base + ['street' => trim($number . ' ' . $street)];
+        $queries[] = $base + ['street' => $street];
+    }
+    // Último recurso: centro/área postal do CEP, nunca apresentado como número exato.
+    $queries[] = [
+        'postalcode' => $cep,
+        'city' => $city,
+        'state' => $uf,
+        'country' => 'Brasil',
+        'countrycodes' => 'br',
+        'format' => 'jsonv2',
+        'addressdetails' => 1,
+        'limit' => 10,
+        'dedupe' => 1,
+    ];
+
+    foreach ($queries as $params) {
+        $results = nominatimSearch($params);
+        if (!$results) continue;
+        $match = selectGeocodeCandidate($local, $results);
+        if ($match) return $match;
+    }
+    return null;
+}
+
+/** Seleciona o resultado mais aderente ao CEP e ao endereço informado. */
 function selectGeocodeCandidate(array $local, array $candidates): ?array
 {
     $wantedCity = trim(normalizedLocationText((string) ($local['cidade'] ?? '')));
@@ -249,26 +288,29 @@ function selectGeocodeCandidate(array $local, array $candidates): ?array
     $wantedDistrict = trim(normalizedLocationText((string) ($local['bairro'] ?? '')));
     $streetKey = static function (string $value): string {
         $normalized = trim(normalizedLocationText($value));
-        return preg_replace('/^(rua|r|avenida|av|travessa|tv|rodovia|rod|estrada|est) +/', '', $normalized) ?? '';
+        return preg_replace('/^(rua|r|avenida|av|travessa|tv|rodovia|rod|estrada|est|alameda|al) +/', '', $normalized) ?? '';
     };
     $wantedStreet = $streetKey((string) ($local['logradouro'] ?? ''));
-    if ($wantedStreet === '' || $wantedCity === '') return null;
+    if (strlen($wantedCep) !== 8 || $wantedCity === '') return null;
 
     $best = null;
     $bestScore = -1;
-    $generic = ['administrative', 'city', 'town', 'village', 'municipality', 'state', 'county', 'postcode', 'country'];
-
     foreach ($candidates as $candidate) {
         if (!is_array($candidate) || !validCoordinates($candidate['lat'] ?? null, $candidate['lon'] ?? null)) continue;
         $address = $candidate['address'] ?? null;
-        $type = (string) ($candidate['addresstype'] ?? $candidate['type'] ?? '');
-        if (!is_array($address) || in_array($type, $generic, true)) continue;
+        if (!is_array($address)) continue;
         if (isset($address['country_code']) && strtolower((string) $address['country_code']) !== 'br') continue;
 
-        $cityMatches = false;
-        foreach (['city', 'town', 'village', 'municipality'] as $key) {
-            if (trim(normalizedLocationText((string) ($address[$key] ?? ''))) === $wantedCity) $cityMatches = true;
+        $cep = preg_replace('/\D/', '', (string) ($address['postcode'] ?? ''));
+        $cepMatches = strlen($cep) === 8 && hash_equals($wantedCep, $cep);
+        // Não aceita resultado de outro CEP quando o provedor informa o CEP retornado.
+        if ($cep !== '' && strlen($cep) === 8 && !$cepMatches) continue;
+
+        $cityValues = [];
+        foreach (['city', 'town', 'village', 'municipality', 'county'] as $key) {
+            if (!empty($address[$key])) $cityValues[] = normalizedLocationText((string) $address[$key]);
         }
+        $cityMatches = in_array($wantedCity, $cityValues, true);
         if (!$cityMatches) continue;
 
         $iso = strtoupper((string) ($address['ISO3166-2-lvl4'] ?? ''));
@@ -277,29 +319,41 @@ function selectGeocodeCandidate(array $local, array $candidates): ?array
 
         $street = (string) ($address['road'] ?? $address['pedestrian'] ?? $address['residential']
             ?? $address['footway'] ?? $address['cycleway'] ?? '');
-        if ($street === '' && in_array($type, ['road', 'residential', 'pedestrian'], true)) {
+        if ($street === '' && in_array((string) ($candidate['type'] ?? ''), ['road', 'residential', 'pedestrian'], true)) {
             $street = (string) ($candidate['name'] ?? '');
         }
-        if ($streetKey($street) !== $wantedStreet) continue;
-
-        $cep = preg_replace('/\D/', '', (string) ($address['postcode'] ?? ''));
-        $cepMatches = strlen($wantedCep) === 8 && $wantedCep === $cep;
-        if (strlen($wantedCep) === 8 && strlen($cep) === 8 && !$cepMatches) continue;
-        if ($wantedUf !== '' && !$stateMatches && !$cepMatches) continue;
+        $streetMatches = $wantedStreet !== '' && $street !== '' && $streetKey($street) === $wantedStreet;
 
         $number = trim(normalizedLocationText((string) ($address['house_number'] ?? '')));
-        if ($wantedNumber !== '' && $number !== '' && $number !== $wantedNumber) continue;
-        $exact = $wantedNumber !== '' && $number === $wantedNumber;
+        $numberMatches = $wantedNumber !== '' && $number !== '' && $number === $wantedNumber;
+        if ($number !== '' && $wantedNumber !== '' && !$numberMatches && $streetMatches) continue;
+
         $district = trim(normalizedLocationText((string) ($address['suburb'] ?? $address['neighbourhood'] ?? $address['quarter'] ?? '')));
-        $score = ($exact ? 100 : 0) + ($cepMatches ? 20 : 0) + ($stateMatches ? 10 : 0)
-            + ($district !== '' && $district === $wantedDistrict ? 5 : 0);
+        $districtMatches = $district !== '' && $wantedDistrict !== '' && $district === $wantedDistrict;
+        $type = (string) ($candidate['addresstype'] ?? $candidate['type'] ?? '');
+
+        // Pontuação: CEP exato é obrigatório quando disponível; rua/número refinam o ponto.
+        $score = ($cepMatches ? 100 : 0)
+            + ($cityMatches ? 30 : 0)
+            + ($stateMatches ? 15 : 0)
+            + ($streetMatches ? 40 : 0)
+            + ($numberMatches ? 80 : 0)
+            + ($districtMatches ? 10 : 0);
+
+        // Não usar um resultado genérico de cidade/estado como se fosse o endereço.
+        $isPostcode = $type === 'postcode' || $type === 'postal_code';
+        if (!$streetMatches && !$isPostcode && !$cepMatches) continue;
+        if (!$streetMatches && !$isPostcode && $cepMatches) continue;
+        if ($isPostcode && !$cepMatches) continue;
         if ($score <= $bestScore) continue;
+
+        $precision = $numberMatches ? 'numero' : ($streetMatches ? 'rua' : 'cep');
         $bestScore = $score;
         $best = [
             'latitude' => (float) $candidate['lat'],
             'longitude' => (float) $candidate['lon'],
             'label' => clean((string) ($candidate['display_name'] ?? ''), 500),
-            'precision' => $exact ? 'numero' : 'rua',
+            'precision' => $precision,
         ];
     }
     return $best;

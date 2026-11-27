@@ -23,12 +23,20 @@ if ($isAuthenticated) {
     unset($navigation['Outros']);
     $navigation['Outros'] = $others;
 }
+if ($isAuthenticated && strcasecmp(trim((string) ($_SESSION['usuario_tipo'] ?? '')), 'Administrador') === 0) {
+    $navigation['Administração'] = [
+        ['admin.php', 'shield-halved', 'Painel de administração', 'admin'],
+    ];
+}
 $activePage = $currentPage === 'chats.php'
     ? 'chats.php?tab=' . (($_GET['tab'] ?? '') === 'private' ? 'private' : 'communities')
     : $currentPage;
 ?>
 <link rel="stylesheet" href="../static/css/sidebar-viewport.css">
-<aside class="sidebar unified-sidebar" id="<?= htmlspecialchars($sidebarId) ?>" aria-label="Navegação principal">
+<?php if ($isAuthenticated): ?>
+  <link rel="stylesheet" href="../static/css/social-activity.css">
+<?php endif; ?>
+<aside class="sidebar unified-sidebar" id="<?= htmlspecialchars($sidebarId) ?>" aria-label="Navegação principal" <?= $isAuthenticated ? 'data-social-activity-api="ajax/social_api.php"' : '' ?>>
   <div class="sidebar-top">
     <a class="logo" href="home.php" aria-label="LibrasHub — início">
       <img src="../static/images/librashub-logo.png" alt="" class="logo-img">
@@ -42,6 +50,10 @@ $activePage = $currentPage === 'chats.php'
             <a class="nav-item <?= $activePage === $href ? 'active' : '' ?>" href="<?= $href ?>" data-page="<?= $key ?>" <?= $activePage === $href ? 'aria-current="page"' : '' ?>>
               <span class="nav-icon"><i class="fa-solid fa-<?= $icon ?>" aria-hidden="true"></i></span>
               <span><?= $label ?></span>
+              <?php $activityKey = ['social' => 'following', 'private' => 'private', 'communities' => 'communities'][$key] ?? null; ?>
+              <?php if ($activityKey): ?>
+                <span class="activity-count" data-activity-total="<?= $activityKey ?>" hidden><span aria-hidden="true"></span><span class="activity-count-label"></span></span>
+              <?php endif; ?>
             </a>
           <?php endforeach; ?>
         </div>
@@ -65,3 +77,7 @@ $activePage = $currentPage === 'chats.php'
 document.addEventListener('DOMContentLoaded',()=>{const sidebar=document.getElementById(<?= json_encode($sidebarId) ?>),toggle=document.querySelector('.sidebar-toggle'),backdrop=document.querySelector('.sidebar-backdrop');if(!sidebar||!toggle||!backdrop)return;const setOpen=open=>{sidebar.classList.toggle('open',open);backdrop.classList.toggle('open',open);document.body.classList.toggle('sidebar-open',open);toggle.setAttribute('aria-expanded',String(open));toggle.setAttribute('aria-label',open?'Fechar menu':'Abrir menu');toggle.querySelector('i').className=open?'fa-solid fa-xmark':'fa-solid fa-bars'};toggle.addEventListener('click',()=>setOpen(!sidebar.classList.contains('open')));backdrop.addEventListener('click',()=>setOpen(false));sidebar.addEventListener('click',e=>{if(e.target.closest('a')&&matchMedia('(max-width: 900px)').matches)setOpen(false)});document.addEventListener('keydown',e=>{if(e.key==='Escape')setOpen(false)});matchMedia('(min-width: 901px)').addEventListener('change',e=>{if(e.matches)setOpen(false)})});
 </script>
 <script src="../static/js/i18n.js" defer></script>
+
+<?php if ($isAuthenticated): ?>
+<script src="../static/js/social-activity.js"></script>
+<?php endif; ?>

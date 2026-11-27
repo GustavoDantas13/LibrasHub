@@ -1281,7 +1281,7 @@ body{
 </style>
 
 <link rel="stylesheet" href="../static/css/sidebar.css">
-<link rel="stylesheet" href="../static/css/profile-settings.css">
+<link rel="stylesheet" href="../static/css/profile-settings.css?v=avatar-crop">
 <link rel="stylesheet" href="../static/css/layout.css?v=82">
 </head>
 
@@ -1759,7 +1759,7 @@ body{
                 <input type="hidden" name="acao" value="atualizar_perfil">
 
                 <div class="profile-photo-field">
-                    <div class="profile-photo-preview" id="profilePhotoPreview" aria-hidden="true">
+                    <div class="profile-photo-preview" aria-hidden="true">
                         <?php if (!empty($usuario["foto_perfil"])): ?>
                             <img src="<?= htmlspecialchars((string)$usuario["foto_perfil"], ENT_QUOTES, "UTF-8") ?>" alt="">
                         <?php else: ?>
@@ -1772,6 +1772,29 @@ body{
                         <small id="editFotoHint">JPG, PNG ou WebP, até 5 MB.</small>
                     </div>
                 </div>
+
+                <fieldset class="profile-photo-crop" id="profilePhotoCrop" hidden>
+                    <legend>Ajustar enquadramento</legend>
+                    <p id="profilePhotoCropHint">Arraste a foto ou use os controles de posição. A área circular mostra como ela ficará no perfil.</p>
+                    <canvas class="profile-crop-preview" id="profileCropPreview" width="512" height="512"
+                        role="img" aria-label="Prévia circular da foto de perfil" aria-describedby="profilePhotoCropHint"></canvas>
+                    <div class="profile-crop-controls">
+                        <label for="profileCropZoom">Zoom
+                            <input type="range" id="profileCropZoom" min="100" max="300" value="100">
+                        </label>
+                        <label for="profileCropX">Posição horizontal
+                            <input type="range" id="profileCropX" min="0" max="100" value="50">
+                        </label>
+                        <label for="profileCropY">Posição vertical
+                            <input type="range" id="profileCropY" min="0" max="100" value="50">
+                        </label>
+                    </div>
+                    <div class="profile-crop-actions">
+                        <button class="ui-button ui-button--secondary" type="button" id="resetProfileCrop">Restaurar enquadramento</button>
+                        <button class="ui-button ui-button--secondary" type="button" id="clearProfileCrop">Descartar seleção</button>
+                    </div>
+                </fieldset>
+                <p class="profile-crop-status" id="profileCropStatus" role="status" hidden></p>
 
                 <div class="profile-banner-field">
                     <div class="profile-banner-preview" id="profileBannerPreview" aria-hidden="true">
@@ -2336,21 +2359,6 @@ function salvarPerfil(){
 }
 
 document
-    .getElementById("editFoto")
-    .addEventListener("change", function(){
-        var preview = document.getElementById("profilePhotoPreview");
-        var file = this.files && this.files[0];
-        if (!file) return;
-        if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 5 * 1024 * 1024) {
-            this.value = "";
-            mostrarAlertaEditar("Use JPG, PNG ou WebP de até 5 MB.", "error");
-            return;
-        }
-        var url = URL.createObjectURL(file);
-        preview.innerHTML = '<img src="' + url + '" alt="Prévia da nova foto de perfil">';
-    });
-
-document
     .getElementById("editBanner")
     .addEventListener("change", function(){
         var preview = document.getElementById("profileBannerPreview");
@@ -2486,6 +2494,7 @@ function verificarConfirmacao(){
 </script>
 
 
+<script src="../static/js/profile-photo-crop.js" defer></script>
 <script src="../static/js/acessibility.js?v=82" defer></script>
 <?php require __DIR__ . '/partials/hand-talk.php'; ?>
 </body>

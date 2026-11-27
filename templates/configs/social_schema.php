@@ -107,7 +107,7 @@ function ensureSocialSchema(PDO $pdo): void
     }
 
     $migration = dirname(__DIR__, 2).'/database/migrations/20260912_social.sql';
-    if (!is_file($migration)) throw new RuntimeException('Migração do Social não encontrada.');
+    if (!is_file($migration)) throw new RuntimeException('Schema social incompleto. Consulte README_INSTALACAO.md antes da atualização.');
     $sql = (string)file_get_contents($migration);
     foreach (array_filter(array_map('trim', preg_split('/;\s*(?:\r?\n|$)/', $sql) ?: [])) as $statement) {
         $pdo->exec($statement);
